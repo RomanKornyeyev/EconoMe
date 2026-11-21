@@ -29,6 +29,11 @@ solo lo que hay que saber para tocar el código.
   tramos no se duplica en JS. Usa el formulario sin CSRF y con
   `allow_extra_fields`: el navegador envía también `_token`, y sin esa opción
   el formulario salía inválido y el resumen nunca se actualizaba.
+- **Inicio y fin del alta se eligen por periodo** (valor `Y-m-d` de su inicio),
+  desde el 1 de enero del año anterior: `BudgetType::periodOptions()`. Los
+  periodos de todas las frecuencias viajan en `data-budget-periods` y el JS
+  rehace los desplegables al cambiar de frecuencia; el servidor pinta los de la
+  frecuencia que llega en el POST.
 - En el dashboard, el KPI «Presupuestos» sustituye a «Recurrentes activos»; los
   recurrentes pasan a la píldora de la tarjeta de balance en todos los tamaños.
 - **Despliegue**: migración `Version20261111151255` y `asset-map:compile` (hay

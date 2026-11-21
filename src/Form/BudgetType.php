@@ -26,18 +26,24 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * vigencia se elige en periodos, así que lo crea BudgetController a partir de
  * estos datos.
  *
- * Inicio y fin se eligen como desplazamientos desde el periodo en curso (0 = el
- * en curso). Sus etiquetas dependen de la frecuencia: se pintan las de
- * `frequency` (la elegida) y las de todas van en `data-budget-labels`, para que
- * budget-modal las cambie sin pedir nada al servidor.
+ * Inicio y fin se eligen por periodo: el valor es su fecha de inicio ('Y-m-d').
+ * Van agrupados por año, salvo los anuales: cada opción ya es un año. Pueden ir hacia atrás hasta el 1 de enero del año anterior,
+ * para poder rellenar entero el año pasado del dashboard.
+ *
+ * Qué periodos hay depende de la frecuencia: se pintan los de `frequency` (la
+ * elegida) y los de todas van en `data-budget-periods` del desplegable de
+ * frecuencia, para que budget-modal rehaga inicio y fin sin pedir nada al
+ * servidor. Cada opción lleva en `data-anchor` la fecha que se intenta
+ * conservar al cambiar de frecuencia: su inicio (hoy, si es el en curso) o, en
+ * el fin, su último día.
  */
 class BudgetType extends AbstractType
 {
-    /** Periodos donde se puede empezar: el en curso y los dos siguientes. */
-    public const START_CHOICES = 3;
+    /** Periodos después del en curso donde se puede empezar. */
+    public const FUTURE_STARTS = 2;
 
-    /** Periodos donde se puede terminar, contando desde el en curso. */
-    public const END_CHOICES = 12;
+    /** Periodos después del en curso donde se puede terminar. */
+    public const FUTURE_ENDS = 11;
 
     public function __construct(
         private CategoryUsage $categoryUsage,
@@ -47,7 +53,12 @@ class BudgetType extends AbstractType
     {
         /** @var Frequency $frequency */
         $frequency = $options['frequency'];
-        $labels = self::periodLabels($options['today']);
+        $today = $options['today'];
+        $periods = self::periodOptions($today);
+        $own = $periods['frequencies'][$frequency->value];
+        $byKey = array_column($own['periods'], null, 0);
+        $label = fn (string $key) => $byKey[$key][1] . ($key === $own['current'] ? ' (en curso)' : '');
+        $year = fn (string $key) => substr($key, 0, 4);
 
         $builder
             ->add('type', ChoiceType::class, [
@@ -99,23 +110,30 @@ class BudgetType extends AbstractType
                 'class' => Frequency::class,
                 'choices' => Frequency::forBudgets(),
                 'choice_label' => fn (Frequency $f) => $f->label(),
-                'attr' => ['data-action' => 'budget-modal#relabel'],
+                'attr' => [
+                    'data-action' => 'budget-modal#changeFrequency',
+                    'data-budget-periods' => json_encode($periods, JSON_UNESCAPED_UNICODE),
+                ],
             ])
             ->add('start', ChoiceType::class, [
                 'label' => 'Empieza en',
-                'choices' => range(0, self::START_CHOICES - 1),
-                'choice_label' => fn (int $offset) => $labels[$frequency->value]['start'][$offset],
-                'help' => 'Cuenta el periodo entero, también lo gastado antes de hoy. Los anteriores no se evalúan.',
-                'attr' => ['data-budget-labels' => json_encode(array_map(fn ($l) => $l['start'], $labels), JSON_UNESCAPED_UNICODE)],
+                'choices' => array_values(array_filter(array_keys($byKey), fn (string $key) => $key <= $own['lastStart'])),
+                'choice_label' => $label,
+                'group_by' => $own['grouped'] ? $year : null,
+                'choice_attr' => fn (string $key) => ['data-anchor' => $key === $own['current'] ? $periods['today'] : $key],
+                'help' => sprintf('Puede ser pasado, desde enero de %s: verás al momento cómo te habría ido. Cuenta el periodo entero.', $year($periods['earliest'])),
+                'attr' => ['data-action' => 'budget-modal#anchor'],
             ])
             ->add('end', ChoiceType::class, [
                 'label' => 'Termina en',
                 'required' => false,
                 'placeholder' => 'Sin fecha de fin',
-                'choices' => range(0, self::END_CHOICES - 1),
-                'choice_label' => fn (int $offset) => $labels[$frequency->value]['end'][$offset],
+                'choices' => array_keys($byKey),
+                'choice_label' => $label,
+                'group_by' => $own['grouped'] ? $year : null,
+                'choice_attr' => fn (string $key) => ['data-anchor' => $byKey[$key][2]],
                 'help' => 'Opcional. Para algo puntual, como «Regalos» solo en diciembre.',
-                'attr' => ['data-budget-labels' => json_encode(array_map(fn ($l) => $l['end'], $labels), JSON_UNESCAPED_UNICODE)],
+                'attr' => ['data-action' => 'budget-modal#anchor'],
             ])
         ;
     }
@@ -135,29 +153,42 @@ class BudgetType extends AbstractType
         $resolver->setAllowedTypes('today', \DateTimeImmutable::class);
     }
 
-    /**
-     * Etiquetas de inicio y fin para cada frecuencia, por desplazamiento desde el
-     * periodo en curso.
-     *
-     * @return array<string, array{start: array<int, string>, end: array<int, string>}>
-     */
-    public static function periodLabels(\DateTimeImmutable $today): array
+    /** Primer día desde el que se puede empezar: el 1 de enero del año anterior. */
+    public static function earliestStart(\DateTimeImmutable $today): \DateTimeImmutable
     {
-        $labels = [];
+        return new \DateTimeImmutable(((int) $today->format('Y') - 1) . '-01-01');
+    }
+
+    /**
+     * Periodos elegibles de cada frecuencia, del primero que empieza desde
+     * earliestStart() hasta FUTURE_ENDS después del en curso. El inicio llega
+     * solo hasta `lastStart`; el fin, hasta el último. Las semanas son las que
+     * empiezan en ese rango (una semana es del año en que cae su lunes).
+     *
+     * @return array{
+     *     today: string,
+     *     earliest: string,
+     *     frequencies: array<string, array{current: string, lastStart: string, grouped: bool, periods: list<array{0: string, 1: string, 2: string}>}>,
+     * } periods: [inicio, etiqueta, último día]; grouped: si se agrupan por año
+     */
+    public static function periodOptions(\DateTimeImmutable $today): array
+    {
+        $earliest = self::earliestStart($today);
+        $frequencies = [];
         foreach (Frequency::forBudgets() as $frequency) {
             $current = BudgetPeriod::containing($frequency, $today);
-            $start = $end = [];
-            for ($i = 0; $i < self::END_CHOICES; $i++) {
-                $label = $current->offset($i)->label();
-                $end[$i] = $label;
-                if ($i < self::START_CHOICES) {
-                    $start[$i] = $label . ($i === 0 ? ' (en curso)' : '');
-                }
-            }
-            $labels[$frequency->value] = ['start' => $start, 'end' => $end];
+            $frequencies[$frequency->value] = [
+                'current'   => $current->key(),
+                'lastStart' => $current->offset(self::FUTURE_STARTS)->key(),
+                'grouped'   => $frequency !== Frequency::Yearly,
+                'periods'   => array_map(
+                    fn (BudgetPeriod $p) => [$p->key(), $p->label(), $p->end->format('Y-m-d')],
+                    BudgetPeriod::startingWithin($frequency, $earliest, $current->offset(self::FUTURE_ENDS)->start),
+                ),
+            ];
         }
 
-        return $labels;
+        return ['today' => $today->format('Y-m-d'), 'earliest' => $earliest->format('Y-m-d'), 'frequencies' => $frequencies];
     }
 
     /** @param array<string, mixed>|null $data */
@@ -169,8 +200,9 @@ class BudgetType extends AbstractType
         if (($data['scope'] ?? null) === 'category' && ($data['category'] ?? null) === null) {
             $context->buildViolation('Elige una categoría.')->atPath('[category]')->addViolation();
         }
+        // Claves 'Y-m-d' de la misma frecuencia: se comparan como cadenas.
         $end = $data['end'] ?? null;
-        if ($end !== null && $end !== '' && (int) $end < (int) ($data['start'] ?? 0)) {
+        if ($end !== null && $end !== '' && $end < (string) ($data['start'] ?? '')) {
             $context->buildViolation('El fin no puede ser anterior al inicio.')->atPath('[end]')->addViolation();
         }
     }

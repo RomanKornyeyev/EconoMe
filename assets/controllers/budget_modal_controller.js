@@ -106,20 +106,31 @@ export default class extends Controller {
 
   /**
    * Frecuencia: inicio y fin se eligen en periodos de esa frecuencia («semana
-   * del 9 nov», «oct–dic 2026»). Las etiquetas de todas vienen en
-   * data-budget-labels de cada desplegable (BudgetType).
+   * del 9 nov 2026», «oct–dic 2026»), así que se rehacen sus opciones con los
+   * periodos que trae data-budget-periods (BudgetType::periodOptions()). Se
+   * agrupan por año salvo los anuales (`grouped`).
    */
-  relabel(event) {
-    const frequency = event.target.value;
-    for (const select of this.contentTarget.querySelectorAll('select[data-budget-labels]')) {
-      const labels = JSON.parse(select.dataset.budgetLabels)[frequency];
-      if (!labels) continue;
-      for (const option of select.options) {
-        if (option.value !== '' && labels[option.value] !== undefined) {
-          option.textContent = labels[option.value];
-        }
-      }
+  changeFrequency(event) {
+    const all = JSON.parse(event.target.dataset.budgetPeriods);
+    const own = all.frequencies[event.target.value];
+    if (!own) return;
+
+    const start = this.contentTarget.querySelector('select[name$="[start]"]');
+    const end = this.contentTarget.querySelector('select[name$="[end]"]');
+    if (start) {
+      this.#fillPeriods(start, own, own.periods.filter(([key]) => key <= own.lastStart),
+        ([key]) => (key === own.current ? all.today : key));
     }
+    if (end) this.#fillPeriods(end, own, own.periods, ([, , last]) => last);
+  }
+
+  /**
+   * Inicio o fin elegidos a mano: su fecha es la que se conserva al cambiar de
+   * frecuencia. Se guarda aparte para no ir derivando con cada cambio
+   * (noviembre → semana del 26 oct → octubre).
+   */
+  anchor(event) {
+    event.target.dataset.budgetAnchor = event.target.selectedOptions[0]?.dataset.anchor ?? '';
   }
 
   // ── Cambio de importe ─────────────────────────────────────────────────
@@ -168,6 +179,43 @@ export default class extends Controller {
   }
 
   // ── Interno ───────────────────────────────────────────────────────────
+
+  /**
+   * Rehace un desplegable de periodos (agrupados por año si own.grouped) y elige
+   * el que contiene su fecha guardada (o el primero; o «Sin fecha de fin» si no
+   * tenía). periods: [inicio, etiqueta, último día]; anchorOf: fecha a conservar
+   * de cada uno.
+   */
+  #fillPeriods(select, own, periods, anchorOf) {
+    if (!('budgetAnchor' in select.dataset)) {
+      select.dataset.budgetAnchor = select.selectedOptions[0]?.dataset.anchor ?? '';
+    }
+    const anchor = select.dataset.budgetAnchor;
+    const placeholder = select.querySelector('option[value=""]');
+
+    select.replaceChildren(...(placeholder ? [placeholder] : []));
+    let group = null;
+    let chosen = null;
+    for (const period of periods) {
+      const [key, label] = period;
+      const year = key.slice(0, 4);
+      if (own.grouped && group?.label !== year) {
+        group = document.createElement('optgroup');
+        group.label = year;
+        select.append(group);
+      }
+      const option = new Option(key === own.current ? `${label} (en curso)` : label, key);
+      option.dataset.anchor = anchorOf(period);
+      (group ?? select).append(option);
+      if (anchor && key <= anchor) chosen = option;
+    }
+
+    if (!anchor && placeholder) {
+      placeholder.selected = true;
+    } else {
+      (chosen ?? select.querySelector('option:not([value=""])')).selected = true;
+    }
+  }
 
   async #loadPreview(form) {
     const target = this.contentTarget.querySelector('[data-budget-preview]');

@@ -98,25 +98,35 @@ class BudgetController extends AbstractController
         $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $account);
 
         $today = new \DateTimeImmutable('today');
-        $data = ['type' => Budget::TYPE_EXPENSE, 'scope' => 'category', 'frequency' => Frequency::Monthly, 'start' => 0, 'end' => null];
+        $data = [
+            'type'      => Budget::TYPE_EXPENSE,
+            'scope'     => 'category',
+            'frequency' => Frequency::Monthly,
+            'start'     => BudgetPeriod::containing(Frequency::Monthly, $today)->key(),
+            'end'       => null,
+        ];
         $action = ['account' => $account->getId()];
 
+        // «Crear uno igual»: empieza justo después del original, aunque eso sea
+        // pasado (sin hueco), dentro de lo que se puede elegir.
         $source = $request->query->getInt('from') ? $this->budgetRepo->find($request->query->getInt('from')) : null;
         if ($source !== null && $source->getAccount() === $account) {
-            $lastAmount = $source->getSchedule()->amountAt($source->lastPeriod() ?? $source->periodAt($today));
+            $last = $source->lastPeriod() ?? $source->periodAt($today);
+            $frequency = $source->getFrequency();
+            $options = BudgetType::periodOptions($today)['frequencies'][$frequency->value];
             $data = [
                 'type'      => $source->getType(),
                 'scope'     => $source->isAccountWide() ? 'account' : 'category',
                 'category'  => $source->getCategory(),
-                'frequency' => $source->getFrequency(),
-                'amount'    => $lastAmount,
-                'start'     => $source->lastPeriod() !== null && $source->lastPeriod()->compare($source->periodAt($today)) >= 0 ? 1 : 0,
+                'frequency' => $frequency,
+                'amount'    => $source->getSchedule()->amountAt($last),
+                'start'     => min(max($last->next()->key(), $options['periods'][0][0]), $options['lastStart']),
                 'end'       => null,
             ];
             $action['from'] = $source->getId();
         }
 
-        // La frecuencia elegida decide las etiquetas de inicio y fin (ver BudgetType).
+        // La frecuencia elegida decide qué periodos hay en inicio y fin (ver BudgetType).
         $frequency = $request->isMethod('POST')
             ? (Frequency::tryFrom((string) ($request->request->all('budget')['frequency'] ?? '')) ?? Frequency::Monthly)
             : $data['frequency'];
@@ -134,14 +144,13 @@ class BudgetController extends AbstractController
             $values = $form->getData();
             /** @var Frequency $frequency */
             $frequency = $values['frequency'];
-            $current = BudgetPeriod::containing($frequency, $today);
-            $first = $current->offset((int) $values['start']);
-            $last = $values['end'] === null ? null : $current->offset((int) $values['end']);
+            $first = BudgetPeriod::containing($frequency, new \DateTimeImmutable($values['start']));
+            $last = $values['end'] === null ? null : BudgetPeriod::containing($frequency, new \DateTimeImmutable($values['end']));
             $category = $values['scope'] === 'category' ? $values['category'] : null;
 
             $clash = $this->editor->findClash($account, $values['type'], $frequency, $category, $first, $last);
             if ($clash !== null) {
-                $form->addError(new FormError($this->clashMessage($clash)));
+                $form->addError(new FormError($this->clashMessage($clash, $first)));
             } else {
                 $budget = $this->editor->create($account, $this->getUser(), $values['type'], $frequency, $category, $first, $last, $values['amount']);
                 $this->em->persist($budget);
@@ -154,7 +163,6 @@ class BudgetController extends AbstractController
 
         return $this->modalResponse($request, $form, 'budget/_form_new.html.twig', [
             'currentAccount' => $account,
-            'labels'         => BudgetType::periodLabels($today),
         ], $account);
     }
 
@@ -396,11 +404,19 @@ class BudgetController extends AbstractController
         return $this->redirectToRoute('budget_index', ['account' => $account->getId()]);
     }
 
-    /** Por qué no se puede crear: con qué presupuesto se solapa y desde cuándo se podría. */
-    private function clashMessage(Budget $clash): string
+    /**
+     * Por qué no se puede crear: con qué presupuesto se solapa y cómo evitarlo.
+     * Si el nuevo empieza antes (rellenar el pasado), terminando antes de que
+     * empiece el otro; si no, empezando cuando el otro acabe.
+     */
+    private function clashMessage(Budget $clash, BudgetPeriod $first): string
     {
         $what = mb_strtolower($clash->getKindLabel()) . ($clash->isAccountWide() ? ' de toda la cuenta' : ' para ' . $clash->getName());
         $last = $clash->lastPeriod();
+
+        if ($first->compare($clash->firstPeriod()) < 0) {
+            return sprintf('Se solapa con tu %s, que empieza en %s. Termina en %s o antes.', $what, $clash->firstPeriod()->label(), $clash->firstPeriod()->previous()->label());
+        }
 
         return $last === null
             ? sprintf('Ya tienes %s %s. Cambia su importe con el lápiz, o finalízalo antes de crear otro.', $clash->isExpense() ? 'un' : 'una', $what)
