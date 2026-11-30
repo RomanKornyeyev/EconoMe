@@ -34,6 +34,18 @@ solo lo que hay que saber para tocar el código.
   periodos de todas las frecuencias viajan en `data-budget-periods` y el JS
   rehace los desplegables al cambiar de frecuencia; el servidor pinta los de la
   frecuencia que llega en el POST.
+- **Los textos de cómo va un presupuesto viven en `BudgetLabels`** (etiqueta y
+  tooltip del panel, cifra, cabecera, KPI, progreso de la página y la línea del
+  periodo en curso de «Qué va a pasar»). En Twig es el global `budget_labels`.
+  - Devuelve texto plano, nunca HTML: Twig lo escapa y pone el formato.
+  - Sus `match` sobre `BudgetOutcome` no tienen `default`: un estado nuevo da
+    error hasta tener texto, y `tests/Budget/BudgetLabelsTest.php` lo caza.
+  - Fuera quedan los textos de configuración y acciones (vigencia, próximos
+    cambios, solapamiento, confirmaciones, flash).
+- **Importes: `App\Service\MoneyFormatter`**, también como filtros de Twig:
+  `|money(currency)` («1.234,56 €»), `|money_short(currency)` («526 €»,
+  «109,36 €») y `|amount_short` («526»). Es la única fuente en presupuestos;
+  el resto de la app sigue con `number_format` en sus plantillas.
 - En el dashboard, el KPI «Presupuestos» sustituye a «Recurrentes activos»; los
   recurrentes pasan a la píldora de la tarjeta de balance en todos los tamaños.
 - **Despliegue**: migración `Version20261111151255` y `asset-map:compile` (hay

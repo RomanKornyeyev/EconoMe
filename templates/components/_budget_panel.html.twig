@@ -20,29 +20,9 @@
     - currentAccount, year, month
 #}
 {% import 'budget/_macros.html.twig' as bm %}
-{% set currency = currentAccount.currency %}
 {% set panel = budgetPanel %}
 {% set visible = 3 %}
-
-{# Cabecera: el periodo y su estado; en móvil, más corta. #}
-{% if panel.yearView %}
-    {% set state = panel.tense == 'past' ? 'año cerrado' : (panel.tense == 'future' ? 'aún no ha empezado' : 'en curso') %}
-    {% set percent = panel.periodsPercent %}
-    {% set hintWide = panel.label ~ ' · ' ~ state ~ (percent is not null ? ' · ' ~ percent ~ ' % de periodos cumplidos') %}
-    {% set hintNarrow = panel.label ~ ' · ' ~ (percent is not null ? percent ~ ' % cumplidos' : state) %}
-{% elseif panel.tense == 'current' %}
-    {% set day = 'día ' ~ 'now'|date('j') ~ ' de ' ~ 'now'|date('t') %}
-    {% set hintWide = panel.label ~ ' · ' ~ day %}
-    {% set hintNarrow = day %}
-{% elseif panel.tense == 'past' %}
-    {% set evaluated = panel.evaluated|length %}
-    {% set verdict = evaluated > 0 ? 'cumpliste ' ~ panel.successCount ~ ' de ' ~ evaluated : null %}
-    {% set hintWide = panel.label ~ ' · mes cerrado' ~ (verdict ? ' · ' ~ verdict) %}
-    {% set hintNarrow = (panel.label|split(' ')|first) ~ ' · ' ~ (verdict ?: 'mes cerrado') %}
-{% else %}
-    {% set hintWide = panel.label ~ ' · aún no ha empezado' %}
-    {% set hintNarrow = 'aún no ha empezado' %}
-{% endif %}
+{% set hint = budget_labels.panelHint(panel) %}
 
 <div class="card border shadow-sm mb-3" id="presupuestos">
     <div class="card-header bg-body-tertiary border-bottom d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
@@ -50,8 +30,8 @@
         {% if panel.empty %}
             <span class="small text-body-secondary">{{ panel.label }}</span>
         {% else %}
-            <span class="small text-body-secondary d-none d-md-inline">{{ hintWide }}</span>
-            <span class="small text-body-secondary d-md-none">{{ hintNarrow }}</span>
+            <span class="small text-body-secondary d-none d-md-inline">{{ hint.wide }}</span>
+            <span class="small text-body-secondary d-md-none">{{ hint.narrow }}</span>
             {# Leyenda de las tiras de la vista de año. #}
             {% if panel.yearView and panel.rows|filter(r => r.summary)|length > 0 %}
                 <span class="budget-legend small text-body-secondary d-none d-lg-inline-flex">
@@ -87,51 +67,9 @@
             {% set budget = row.budget %}
             {% set outcome = row.outcome %}
             {% set tone = outcome.tone %}
-            {% set excess = row.spent - (row.limit ?? 0) %}
-            {% set daysLeft = row.daysLeft > 0 ? (row.daysLeft == 1 ? 'queda 1 día' : 'quedan ' ~ row.daysLeft ~ ' días') : null %}
-
             {# Etiqueta de estado, corta, y su tooltip con el detalle. #}
-            {% set tip = outcome.title %}
-            {% if row.summary %}
-                {% set verb = budget.expense ? 'Te pasaste en' : 'No llegaste en' %}
-                {% if row.failed is empty %}
-                    {% set pill = outcome.title %}
-                {% elseif row.failed|length == 1 %}
-                    {% set pill = (row.failed|first).name|capitalize %}
-                    {% set tip = verb ~ ' ' ~ (row.failed|first).labelWithArticle %}
-                {% else %}
-                    {% set pill = verb ~ ' ' ~ row.failed|length %}
-                    {% set tip = row.failed|length <= 6
-                        ? verb ~ ': ' ~ row.failed|map(p => p.name)|join(', ', ' y ')
-                        : verb ~ ' ' ~ row.failed|length ~ ' de ' ~ row.closed ~ ' ' ~ budget.frequency.unitPlural %}
-                {% endif %}
-            {% elseif outcome.value in ['over', 'exceeded'] %}
-                {% set pill = '+' ~ bm.short_money(excess, currency) %}
-                {% set tip = outcome.title ~ (daysLeft ? ' · ' ~ daysLeft) %}
-            {% elseif outcome.value in ['on_track', 'near'] %}
-                {% set pill = bm.short_money(row.remaining, currency) ~ ' libres' %}
-                {% set tip = outcome.title
-                    ~ (row.perDay ? ' · ' ~ bm.money(row.perDay, currency) ~ '/día')
-                    ~ (row.recurring > 0 ? ' · ' ~ bm.short_money(row.recurring, currency) ~ ' son recurrentes') %}
-            {% elseif outcome.value == 'fast' %}
-                {% set pill = outcome.title %}
-                {% set tip = 'Llevas el ' ~ row.percent ~ ' % y solo ha pasado el ' ~ row.elapsed ~ ' % ' ~ budget.frequency.ofUnit %}
-            {% elseif outcome.value == 'goal_pending' %}
-                {% set pill = 'Faltan ' ~ bm.short_money(row.remaining, currency) %}
-                {% set tip = outcome.title ~ (daysLeft ? ' · ' ~ daysLeft) %}
-            {% elseif outcome.value == 'goal_reached' %}
-                {% set pill = excess > 0 ? '+' ~ bm.short_money(excess, currency) ~ ' sobre la meta' : 'Meta alcanzada' %}
-            {% elseif outcome.value == 'met' %}
-                {% set pill = row.remaining > 0 ? bm.short_money(row.remaining, currency) ~ ' de sobra' : 'Justo en el límite' %}
-            {% elseif outcome.value == 'goal_missed' %}
-                {% set pill = 'Faltaron ' ~ bm.short_money(row.remaining, currency) %}
-            {% elseif outcome.value == 'running' %}
-                {% set pill = 'En curso' %}
-                {% set tip = 'Se evalúa al terminar ' ~ row.period.label %}
-            {% else %}
-                {% set pill = 'Por empezar' %}
-                {% set tip = row.usualAmount ? 'Importe especial: normalmente ' ~ bm.money(row.usualAmount, currency) : outcome.title %}
-            {% endif %}
+            {% set status = budget_labels.status(row) %}
+            {% set amount = budget_labels.amount(row) %}
 
             <a href="{{ path('budget_transactions', {id: budget.id, from: row.from.start|date('Y-m-d'), to: row.to.end|date('Y-m-d'), year: year, month: month}) }}"
                class="list-group-item list-group-item-action budget-row">
@@ -140,28 +78,23 @@
                 </span>
 
                 <span class="budget-row__pill">
-                    <span class="budget-pill text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle" title="{{ tip }}">
-                        <i class="fa-solid {{ outcome.icon }}" aria-hidden="true"></i>{{ pill }}
+                    <span class="budget-pill text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle" title="{{ status.tip }}">
+                        <i class="fa-solid {{ outcome.icon }}" aria-hidden="true"></i>{{ status.pill }}
                     </span>
                 </span>
 
                 {# Barra de dinero (un periodo) o tira (varios). #}
                 <span class="budget-row__bar">
                     {% if row.summary %}
-                        {{ bm.strip(row, currency, row.met ~ ' de ' ~ row.closed ~ ' cumplidos') }}
+                        {{ bm.strip(row, budget_labels.barLabel(row)) }}
                     {% else %}
-                        {{ bm.bar(row.barPercent, tone, row.percent ~ ' % del ' ~ (budget.expense ? 'límite' : 'objetivo'), row.limitMark) }}
+                        {{ bm.bar(row.barPercent, tone, budget_labels.barLabel(row), row.limitMark) }}
                     {% endif %}
                 </span>
 
                 {# «526 / 500 € este mes», «1.690 / 1.600 € en octubre», «3 de 4 semanas». #}
                 <span class="budget-row__amount">
-                    {% if row.summary %}
-                        <strong>{{ row.met }}</strong> de {{ row.closed }} {{ budget.frequency.unitPlural }}
-                    {% else %}
-                        <strong>{{ bm.num(row.spent) }}</strong> / {{ bm.short_money(row.limit, currency) }}
-                        {{ row.open ? budget.frequency.current : row.period.inLabel }}
-                    {% endif %}
+                    <strong>{{ amount.strong }}</strong> {{ amount.rest }}
                 </span>
             </a>
         {% endfor %}

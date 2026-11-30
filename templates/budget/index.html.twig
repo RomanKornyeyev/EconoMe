@@ -72,12 +72,12 @@
                 <span class="d-flex align-items-center gap-2">
                     {{ bm.dot(budget) }}
                     <span class="fw-semibold text-truncate">{{ budget.name }}</span>
-                    <span class="ms-auto text-nowrap">{{ bm.money(row.limit, currency) }}</span>
+                    <span class="ms-auto text-nowrap">{{ row.limit|money(currency) }}</span>
                 </span>
                 <span class="d-block small text-body-secondary mb-2">
                     {{ budget.kindLabel }} · {{ bm.scope_line(budget, today)|lower }}{% if next %} · {{ next }}{% endif %}
                 </span>
-                {{ _self.progress(row, budget, currency) }}
+                {{ _self.progress(row) }}
             </{{ tag }}>
         {% endfor %}
     </div>
@@ -109,12 +109,12 @@
                             <td>{{ budget.expense ? 'Límite de gasto' : 'Meta de ingreso' }}</td>
                             <td>{{ budget.frequency.label }}</td>
                             <td class="text-end text-nowrap">
-                                {{ bm.money(row.limit, currency) }}
+                                {{ row.limit|money(currency) }}
                                 {% if next %}
                                     <div class="small text-info-emphasis"><i class="fa-regular fa-calendar me-1" aria-hidden="true"></i>{{ next }}</div>
                                 {% endif %}
                             </td>
-                            <td>{{ _self.progress(row, budget, currency) }}</td>
+                            <td>{{ _self.progress(row) }}</td>
                             <td class="text-end">
                                 {% if canEdit %}
                                     <div class="d-inline-flex gap-2">
@@ -159,7 +159,7 @@
                     {% set last = budget.schedule.amountAt(budget.lastPeriod) %}
                     <div class="list-group-item d-flex flex-wrap align-items-center gap-2 column-gap-3">
                         <span class="d-flex align-items-center gap-2 fw-semibold">{{ bm.dot(budget) }}{{ budget.name }}</span>
-                        <span class="small text-body-secondary">{{ budget.kindLabel }} de {{ bm.money(last, currency) }}</span>
+                        <span class="small text-body-secondary">{{ budget.kindLabel }} de {{ last|money(currency) }}</span>
                         <span class="small text-body-secondary">De {{ budget.firstPeriod.shortLabel }} a {{ budget.lastPeriod.shortLabel }} · su historial se sigue viendo en el dashboard</span>
                         {% if canEdit %}
                             <button type="button" class="btn btn-sm btn-outline-secondary ms-md-auto"
@@ -198,20 +198,11 @@
 {% endif %}
 {% endblock %}
 
-{# Progreso del periodo en curso: barra y «91 % · cerca». row: BudgetRow de
-   BudgetEvaluator::current(). #}
-{% macro progress(row, budget, currency) %}
+{# Progreso del periodo en curso: barra y «91 % · cerca» (el texto, de
+   BudgetLabels::progressLabel()). row: BudgetRow de BudgetEvaluator::current(). #}
+{% macro progress(row) %}
     {% import 'budget/_macros.html.twig' as bm %}
-    {% set outcome = row.outcome.value %}
-    {% if outcome == 'pending' %}
-        {% set label = 'Empieza en ' ~ row.period.shortLabel %}
-    {% else %}
-        {% set label = row.percent ~ ' %'
-            ~ (outcome in ['over', 'exceeded'] ? ' · excedido'
-            : (outcome == 'near' ? ' · cerca'
-            : (outcome == 'fast' ? ' · vas rápido'
-            : (outcome == 'goal_reached' ? ' · alcanzada' : '')))) %}
-    {% endif %}
+    {% set label = budget_labels.progressLabel(row) %}
     <span class="d-flex align-items-center gap-2">
         <span class="flex-grow-1">{{ bm.bar(row.barPercent, row.outcome.tone, label, row.limitMark) }}</span>
         <span class="small text-nowrap text-{{ row.outcome.tone }}-emphasis">{{ label }}</span>

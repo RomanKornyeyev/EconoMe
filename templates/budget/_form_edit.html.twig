@@ -53,7 +53,7 @@
         </div>
 
         <p class="small text-body-secondary mb-2">
-            Ahora: <span class="text-body">{{ bm.money(amountNow, currency) }}</span> en {{ editable.label }}.
+            Ahora: <span class="text-body">{{ amountNow|money(currency) }}</span> en {{ editable.label }}.
         </p>
         {{ form_row(form.amount) }}
 
@@ -99,10 +99,10 @@
                 <div class="flex-grow-1 min-w-0">
                     <div class="small">{{ change.label }}</div>
                     {% if change.once %}
-                        <div class="small text-body-secondary">Después vuelve a {{ bm.money(change.baseAmount, currency) }}</div>
+                        <div class="small text-body-secondary">Después vuelve a {{ change.baseAmount|money(currency) }}</div>
                     {% endif %}
                 </div>
-                <span class="small fw-semibold text-nowrap">{{ bm.money(change.amount, currency) }}</span>
+                <span class="small fw-semibold text-nowrap">{{ change.amount|money(currency) }}</span>
                 <span class="badge rounded-pill fw-normal {{ {current: 'bg-success-subtle text-success-emphasis', upcoming: 'bg-primary-subtle text-primary-emphasis', past: 'bg-body-tertiary text-body-secondary'}[status] }}">
                     {{ {current: 'Vigente', upcoming: 'Programado', past: 'Anterior'}[status] }}
                 </span>

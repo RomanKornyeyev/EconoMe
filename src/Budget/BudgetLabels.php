@@ -1,0 +1,372 @@
+<?php
+
+namespace App\Budget;
+
+use App\Entity\Budget;
+use App\Service\MoneyFormatter;
+
+/**
+ * Los textos de cómo va un presupuesto, en un solo sitio: lo que se lee en el
+ * panel y el KPI del dashboard, en la página Presupuestos y en «Qué va a pasar»
+ * (claude/presupuestos.md §5.3).
+ *
+ * Solo pone en palabras lo que ya calculó BudgetEvaluator (el estado y las
+ * cifras): no decide nada. Devuelve **texto plano**, nunca HTML; Twig lo escapa
+ * y pone el formato (la cifra en negrita, el color del estado…). Los títulos de
+ * cada estado siguen en BudgetOutcome::title().
+ *
+ * Los `match` sobre BudgetOutcome no tienen `default`: un estado nuevo da error
+ * hasta que tenga aquí su texto, y los tests lo cazan.
+ *
+ * En Twig es el global `budget_labels` (config/packages/twig.yaml):
+ *
+ *     {% set status = budget_labels.status(row) %}
+ *     {{ status.pill }} · {{ status.tip }}
+ *
+ * Quedan fuera los textos de la configuración y de las acciones (vigencia,
+ * próximos cambios de importe, avisos de solapamiento, confirmaciones y
+ * mensajes flash): no dependen de cómo va el presupuesto.
+ */
+final class BudgetLabels
+{
+    public function __construct(
+        private MoneyFormatter $money,
+    ) {}
+
+    // ── Panel del dashboard ───────────────────────────────────────────────
+
+    /**
+     * Pista de la cabecera del panel: el periodo y su estado. En móvil, más
+     * corta.
+     *
+     *   Mes en curso  «noviembre 2026 · día 11 de 30» / «día 11 de 30»
+     *   Mes cerrado   «octubre 2026 · mes cerrado · cumpliste 3 de 5» / «octubre · cumpliste 3 de 5»
+     *   Mes futuro    «diciembre 2026 · aún no ha empezado» / «aún no ha empezado»
+     *   Año           «2026 · en curso · 75 % de periodos cumplidos» / «2026 · 75 % cumplidos»
+     *
+     * @return array{wide: string, narrow: string}
+     */
+    public function panelHint(BudgetPanel $panel): array
+    {
+        if ($panel->yearView) {
+            $state = match ($panel->tense) {
+                'past'   => 'año cerrado',
+                'future' => 'aún no ha empezado',
+                default  => 'en curso',
+            };
+            $percent = $panel->periodsPercent();
+
+            return [
+                'wide'   => $panel->label . ' · ' . $state . ($percent !== null ? ' · ' . $percent . ' % de periodos cumplidos' : ''),
+                'narrow' => $panel->label . ' · ' . ($percent !== null ? $percent . ' % cumplidos' : $state),
+            ];
+        }
+
+        if ($panel->tense === 'current') {
+            $day = 'día ' . $panel->today->format('j') . ' de ' . $panel->today->format('t');
+
+            return ['wide' => $panel->label . ' · ' . $day, 'narrow' => $day];
+        }
+
+        if ($panel->tense === 'past') {
+            $evaluated = \count($panel->evaluated());
+            $verdict = $evaluated > 0 ? 'cumpliste ' . $panel->successCount() . ' de ' . $evaluated : null;
+            $month = explode(' ', $panel->label)[0];
+
+            return [
+                'wide'   => $panel->label . ' · mes cerrado' . ($verdict !== null ? ' · ' . $verdict : ''),
+                'narrow' => $month . ' · ' . ($verdict ?? 'mes cerrado'),
+            ];
+        }
+
+        return ['wide' => $panel->label . ' · aún no ha empezado', 'narrow' => 'aún no ha empezado'];
+    }
+
+    /**
+     * La etiqueta de estado de una fila, corta («+26 €», «272 € libres», «Sem.
+     * del 19 oct», «Te pasaste en 6»), y su tooltip con el detalle («Te has
+     * pasado · quedan 20 días»).
+     *
+     * @return array{pill: string, tip: string}
+     */
+    public function status(BudgetRow $row): array
+    {
+        return $row->summary ? $this->summaryStatus($row) : $this->singleStatus($row);
+    }
+
+    /**
+     * La cifra de una fila, en dos partes: la que va destacada y el resto.
+     * «**526** / 500 € este mes», «**1.690** / 1.600 € en octubre», «**3** de
+     * 4 semanas».
+     *
+     * @return array{strong: string, rest: string}
+     */
+    public function amount(BudgetRow $row): array
+    {
+        $budget = $row->budget;
+        if ($row->summary) {
+            return ['strong' => (string) $row->met, 'rest' => 'de ' . $row->closed . ' ' . $budget->getFrequency()->unitPlural()];
+        }
+
+        $when = $row->isOpen() ? $budget->getFrequency()->current() : $row->period()->inLabel();
+
+        return [
+            'strong' => $this->money->amountShort($row->spent),
+            'rest'   => '/ ' . $this->money->moneyShort($row->limit, $this->currency($budget)) . ' ' . $when,
+        ];
+    }
+
+    /** Texto accesible de la barra o la tira: «105 % del límite», «3 de 4 cumplidos». */
+    public function barLabel(BudgetRow $row): string
+    {
+        if ($row->summary) {
+            return $row->met . ' de ' . $row->closed . ' cumplidos';
+        }
+
+        return $row->percent() . ' % del ' . ($row->budget->isExpense() ? 'límite' : 'objetivo');
+    }
+
+    /**
+     * Tooltip de un segmento de la tira: «Octubre 2026: 1.690 / 1.600 €, +90
+     * €», «Semana del 5 oct 2026: 0 / 350 €, faltaron 350 €», «Diciembre 2026:
+     * por venir».
+     *
+     * @param array{period: BudgetPeriod, state: string, spent: string, limit: string} $segment
+     */
+    public function segmentTip(BudgetRow $row, array $segment): string
+    {
+        $label = self::capitalize($segment['period']->label());
+        if ($segment['state'] === BudgetRow::SEGMENT_FUTURE) {
+            return $label . ': por venir';
+        }
+
+        $currency = $this->currency($row->budget);
+        $diff = bcsub($segment['spent'], $segment['limit'], 2);
+        $tail = match (true) {
+            bccomp($diff, '0', 2) > 0 => ', +' . $this->money->moneyShort($diff, $currency),
+            !$row->budget->isExpense() && $segment['state'] === BudgetRow::SEGMENT_FAILED
+                => ', faltaron ' . $this->money->moneyShort(bcsub($segment['limit'], $segment['spent'], 2), $currency),
+            default => '',
+        };
+
+        return $label . ($segment['state'] === BudgetRow::SEGMENT_OPEN ? ' (en curso)' : '') . ': '
+            . $this->money->amountShort($segment['spent']) . ' / ' . $this->money->moneyShort($segment['limit'], $currency)
+            . $tail;
+    }
+
+    // ── KPI del dashboard ─────────────────────────────────────────────────
+
+    /**
+     * La tarjeta «Presupuestos» de los KPIs: la cifra grande, lo que la
+     * acompaña y una nota debajo, con su tono (primary, secondary, success o
+     * warning). unit y note pueden ir vacías.
+     *
+     * @return array{value: string, unit: string, note: string, tone: string}
+     */
+    public function kpi(BudgetPanel $panel): array
+    {
+        if ($panel->budgetCount === 0) {
+            return ['value' => 'Ninguno', 'unit' => '', 'note' => 'Fija un límite de gasto o una meta →', 'tone' => 'primary'];
+        }
+        if ($panel->isEmpty()) {
+            return ['value' => '—', 'unit' => '', 'note' => 'Ninguno en este periodo', 'tone' => 'secondary'];
+        }
+
+        if ($panel->yearView) {
+            $percent = $panel->periodsPercent();
+
+            return [
+                'value' => $percent === null ? '—' : $percent . ' %',
+                'unit'  => 'de periodos cumplidos',
+                'note'  => $panel->periodsClosed() > 0 ? $panel->periodsMet() . ' de ' . $panel->periodsClosed() : '',
+                'tone'  => 'secondary',
+            ];
+        }
+
+        $count = \count($panel->rows);
+
+        return match ($panel->tense) {
+            'current' => [
+                'value' => $panel->goodCount() . ' de ' . $count,
+                'unit'  => 'van bien',
+                'note'  => $panel->atRisk() === []
+                    ? 'Todo en orden'
+                    : 'En riesgo: ' . implode(', ', array_map(fn (BudgetRow $row) => $row->budget->getName(), $panel->atRisk())),
+                'tone'  => $panel->atRisk() === [] ? 'success' : 'warning',
+            ],
+            'past' => [
+                'value' => $panel->successCount() . ' de ' . \count($panel->evaluated()),
+                'unit'  => 'cumplidos',
+                'note'  => $panel->runningCount() > 0 ? $panel->runningCount() . ' aún en curso' : '',
+                'tone'  => 'secondary',
+            ],
+            default => [
+                'value' => (string) $count,
+                'unit'  => $count === 1 ? 'activo' : 'activos',
+                'note'  => 'Aún no ha empezado',
+                'tone'  => 'secondary',
+            ],
+        };
+    }
+
+    // ── Página Presupuestos ───────────────────────────────────────────────
+
+    /** Progreso del periodo en curso en la lista: «91 % · cerca», «105 % · excedido», «Empieza en dic 2026». */
+    public function progressLabel(BudgetRow $row): string
+    {
+        if ($row->outcome === BudgetOutcome::Pending) {
+            return 'Empieza en ' . $row->period()->shortLabel();
+        }
+
+        return $row->percent() . ' %' . match ($row->outcome) {
+            BudgetOutcome::Over, BudgetOutcome::Exceeded => ' · excedido',
+            BudgetOutcome::Near                          => ' · cerca',
+            BudgetOutcome::Fast                          => ' · vas rápido',
+            BudgetOutcome::GoalReached                   => ' · alcanzada',
+            BudgetOutcome::OnTrack, BudgetOutcome::GoalPending, BudgetOutcome::Running,
+            BudgetOutcome::Met, BudgetOutcome::GoalMissed, BudgetOutcome::Pending,
+            BudgetOutcome::AllMet, BudgetOutcome::MostlyMet, BudgetOutcome::PartlyMet, BudgetOutcome::RarelyMet => '',
+        };
+    }
+
+    // ── «Qué va a pasar» ──────────────────────────────────────────────────
+
+    /**
+     * Cómo quedaría el periodo en curso con el importe nuevo: «Con 450,00 €,
+     * este mes irías bien: llevas 109,36 € (24 %).»
+     *
+     * @param array{outcome: BudgetOutcome, spent: string, percent: int, elapsed: int} $current
+     *        el `current` de BudgetEditor::preview()
+     */
+    public function previewEffect(Budget $budget, array $current, string $amount): string
+    {
+        $currency = $this->currency($budget);
+        $head = 'Con ' . $this->money->money($amount, $currency) . ', ' . $budget->getFrequency()->current() . ' ';
+        $spent = $this->money->money($current['spent'], $currency);
+
+        return $head . match ($current['outcome']) {
+            BudgetOutcome::Over        => 'pasaría a «Te has pasado»: llevas ' . $spent . '.',
+            BudgetOutcome::Near        => 'quedaría cerca del límite: llevas ' . $spent . ' (' . $current['percent'] . ' %).',
+            BudgetOutcome::Fast        => 'irías rápido: llevas ' . $spent . ' (' . $current['percent'] . ' %) y solo ha pasado el '
+                . $current['elapsed'] . ' % ' . $budget->getFrequency()->ofUnit() . '.',
+            BudgetOutcome::OnTrack     => 'irías bien: llevas ' . $spent . ' (' . $current['percent'] . ' %).',
+            BudgetOutcome::GoalReached => 'la meta ya estaría alcanzada: llevas ' . $spent . '.',
+            BudgetOutcome::GoalPending => 'te faltarían ' . $this->money->money(bcsub($amount, $current['spent'], 2), $currency) . '.',
+            // Un periodo en curso no puede estar cerrado, por venir ni resumido.
+            BudgetOutcome::Running, BudgetOutcome::Met, BudgetOutcome::Exceeded, BudgetOutcome::GoalMissed,
+            BudgetOutcome::Pending, BudgetOutcome::AllMet, BudgetOutcome::MostlyMet, BudgetOutcome::PartlyMet,
+            BudgetOutcome::RarelyMet => throw new \LogicException(sprintf('«Qué va a pasar» no espera el estado %s.', $current['outcome']->value)),
+        };
+    }
+
+    // ── Interno ───────────────────────────────────────────────────────────
+
+    /** @return array{pill: string, tip: string} */
+    private function singleStatus(BudgetRow $row): array
+    {
+        $outcome = $row->outcome;
+        $budget = $row->budget;
+        $currency = $this->currency($budget);
+        $title = $outcome->title();
+        $excess = bcsub($row->spent, $row->limit ?? '0', 2);
+        $daysLeft = match (true) {
+            $row->daysLeft <= 0  => '',
+            $row->daysLeft === 1 => ' · queda 1 día',
+            default              => ' · quedan ' . $row->daysLeft . ' días',
+        };
+
+        return match ($outcome) {
+            BudgetOutcome::Over, BudgetOutcome::Exceeded => [
+                'pill' => '+' . $this->money->moneyShort($excess, $currency),
+                'tip'  => $title . $daysLeft,
+            ],
+            BudgetOutcome::OnTrack, BudgetOutcome::Near => [
+                'pill' => $this->money->moneyShort($row->remaining(), $currency) . ' libres',
+                'tip'  => $title
+                    . ($row->perDay() !== null ? ' · ' . $this->money->money($row->perDay(), $currency) . '/día' : '')
+                    . (bccomp($row->recurring, '0', 2) > 0 ? ' · ' . $this->money->moneyShort($row->recurring, $currency) . ' son recurrentes' : ''),
+            ],
+            BudgetOutcome::Fast => [
+                'pill' => $title,
+                'tip'  => 'Llevas el ' . $row->percent() . ' % y solo ha pasado el ' . $row->elapsed . ' % ' . $budget->getFrequency()->ofUnit(),
+            ],
+            BudgetOutcome::GoalPending => [
+                'pill' => 'Faltan ' . $this->money->moneyShort($row->remaining(), $currency),
+                'tip'  => $title . $daysLeft,
+            ],
+            BudgetOutcome::GoalReached => [
+                'pill' => bccomp($excess, '0', 2) > 0 ? '+' . $this->money->moneyShort($excess, $currency) . ' sobre la meta' : 'Meta alcanzada',
+                'tip'  => $title,
+            ],
+            BudgetOutcome::Met => [
+                'pill' => bccomp($row->remaining(), '0', 2) > 0 ? $this->money->moneyShort($row->remaining(), $currency) . ' de sobra' : 'Justo en el límite',
+                'tip'  => $title,
+            ],
+            BudgetOutcome::GoalMissed => [
+                'pill' => 'Faltaron ' . $this->money->moneyShort($row->remaining(), $currency),
+                'tip'  => $title,
+            ],
+            BudgetOutcome::Running => [
+                'pill' => 'En curso',
+                'tip'  => 'Se evalúa al terminar ' . $row->period()->label(),
+            ],
+            BudgetOutcome::Pending => [
+                'pill' => 'Por empezar',
+                'tip'  => $row->usualAmount !== null ? 'Importe especial: normalmente ' . $this->money->money($row->usualAmount, $currency) : $title,
+            ],
+            BudgetOutcome::AllMet, BudgetOutcome::MostlyMet, BudgetOutcome::PartlyMet, BudgetOutcome::RarelyMet
+                => throw new \LogicException(sprintf('El estado %s es de un resumen, no de un periodo suelto.', $outcome->value)),
+        };
+    }
+
+    /**
+     * Resumen (tira): todo cumplido, el periodo que falló («Sem. del 19 oct»)
+     * o cuántos («Te pasaste en 6»). El tooltip los nombra, hasta 6.
+     *
+     * @return array{pill: string, tip: string}
+     */
+    private function summaryStatus(BudgetRow $row): array
+    {
+        $failed = $row->failed;
+        if ($failed === []) {
+            return ['pill' => $row->outcome->title(), 'tip' => $row->outcome->title()];
+        }
+
+        $verb = $row->budget->isExpense() ? 'Te pasaste en' : 'No llegaste en';
+        if (\count($failed) === 1) {
+            return ['pill' => self::capitalize($failed[0]->name()), 'tip' => $verb . ' ' . $failed[0]->labelWithArticle()];
+        }
+
+        return [
+            'pill' => $verb . ' ' . \count($failed),
+            'tip'  => \count($failed) <= 6
+                ? $verb . ': ' . self::join(array_map(fn (BudgetPeriod $period) => $period->name(), $failed))
+                : $verb . ' ' . \count($failed) . ' de ' . $row->closed . ' ' . $row->budget->getFrequency()->unitPlural(),
+        ];
+    }
+
+    private function currency(Budget $budget): string
+    {
+        return $budget->getAccount()->getCurrency();
+    }
+
+    /** Mayúscula inicial y el resto en minúscula, como el filtro capitalize de Twig. */
+    private static function capitalize(string $text): string
+    {
+        return mb_strtoupper(mb_substr($text, 0, 1)) . mb_strtolower(mb_substr($text, 1));
+    }
+
+    /**
+     * «a», «a y b», «a, b y c», como `join(', ', ' y ')` de Twig.
+     *
+     * @param list<string> $items
+     */
+    private static function join(array $items): string
+    {
+        if (\count($items) <= 1) {
+            return implode('', $items);
+        }
+
+        return implode(', ', \array_slice($items, 0, -1)) . ' y ' . $items[\count($items) - 1];
+    }
+}

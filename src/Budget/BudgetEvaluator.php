@@ -83,6 +83,7 @@ class BudgetEvaluator
             $yearView ? (string) $year : BudgetPeriod::containing(Frequency::Monthly, $viewFrom)->label(),
             $rows,
             \count($budgets),
+            $today,
         );
     }
 

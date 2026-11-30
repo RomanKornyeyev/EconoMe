@@ -20,6 +20,8 @@ final class BudgetPanel
         public readonly array $rows,
         /** Presupuestos de la cuenta, vigentes o no: distingue «no tienes» de «ninguno aquí». */
         public readonly int $budgetCount,
+        /** El día para el que se evaluó: el «día 11 de 30» de la cabecera. */
+        public readonly \DateTimeImmutable $today,
     ) {}
 
     public function isEmpty(): bool

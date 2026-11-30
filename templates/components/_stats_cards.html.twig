@@ -123,45 +123,15 @@
         <a href="{{ panel.empty ? path('budget_index', {account: currentAccount.id}) : '#presupuestos' }}"
            class="d-block bg-body-secondary rounded-3 p-3 h-100 text-reset text-decoration-none">
             <div class="text-muted small text-uppercase mb-1">Presupuestos</div>
-            {% if panel.budgetCount == 0 %}
-                <div class="fs-5 fw-semibold">Ninguno</div>
-                <div class="small text-primary-emphasis">Fija un límite de gasto o una meta →</div>
-            {% elseif panel.empty %}
-                <div class="fs-5 fw-semibold">—</div>
-                <div class="small text-body-secondary">Ninguno en este periodo</div>
-            {% elseif panel.yearView %}
-                <div class="d-flex align-items-baseline flex-wrap column-gap-2">
-                    <span class="fs-5 fw-semibold">{{ panel.periodsPercent is null ? '—' : panel.periodsPercent ~ ' %' }}</span>
-                    <span class="small text-body-secondary">de periodos cumplidos</span>
-                </div>
-                {% if panel.periodsClosed > 0 %}
-                    <div class="small text-body-secondary">{{ panel.periodsMet }} de {{ panel.periodsClosed }}</div>
-                {% endif %}
-            {% elseif panel.tense == 'current' %}
-                {% set atRisk = panel.atRisk %}
-                <div class="d-flex align-items-baseline flex-wrap column-gap-2">
-                    <span class="fs-5 fw-semibold">{{ panel.goodCount }} de {{ panel.rows|length }}</span>
-                    <span class="small text-body-secondary">van bien</span>
-                </div>
-                {% if atRisk is empty %}
-                    <div class="small text-success-emphasis">Todo en orden</div>
-                {% else %}
-                    <div class="small text-warning-emphasis text-truncate">En riesgo: {{ atRisk|map(r => r.budget.name)|join(', ') }}</div>
-                {% endif %}
-            {% elseif panel.tense == 'past' %}
-                <div class="d-flex align-items-baseline flex-wrap column-gap-2">
-                    <span class="fs-5 fw-semibold">{{ panel.successCount }} de {{ panel.evaluated|length }}</span>
-                    <span class="small text-body-secondary">cumplidos</span>
-                </div>
-                {% if panel.runningCount > 0 %}
-                    <div class="small text-body-secondary">{{ panel.runningCount }} aún en curso</div>
-                {% endif %}
-            {% else %}
-                <div class="d-flex align-items-baseline flex-wrap column-gap-2">
-                    <span class="fs-5 fw-semibold">{{ panel.rows|length }}</span>
-                    <span class="small text-body-secondary">{{ panel.rows|length == 1 ? 'activo' : 'activos' }}</span>
-                </div>
-                <div class="small text-body-secondary">Aún no ha empezado</div>
+            {# Cifra, lo que la acompaña y una nota: BudgetLabels::kpi(). La lista
+               de «En riesgo» se recorta; el resto de notas pueden partirse. #}
+            {% set kpi = budget_labels.kpi(panel) %}
+            <div class="d-flex align-items-baseline flex-wrap column-gap-2">
+                <span class="fs-5 fw-semibold">{{ kpi.value }}</span>
+                {% if kpi.unit %}<span class="small text-body-secondary">{{ kpi.unit }}</span>{% endif %}
+            </div>
+            {% if kpi.note %}
+                <div class="small {{ kpi.tone == 'secondary' ? 'text-body-secondary' : 'text-' ~ kpi.tone ~ '-emphasis' }}{{ kpi.tone == 'warning' ? ' text-truncate' }}">{{ kpi.note }}</div>
             {% endif %}
         </a>
     </div>

@@ -2,33 +2,14 @@
     Piezas de los presupuestos que comparten la página (lista y modales) y el
     panel del dashboard.
 
+    Los importes van con los filtros de App\Twig\MoneyExtension (money,
+    money_short, amount_short) y los textos de cómo va cada presupuesto, con el
+    global budget_labels (App\Budget\BudgetLabels).
+
     Uso:
         {% import 'budget/_macros.html.twig' as bm %}
-        {{ bm.money(row.spent, currentAccount.currency) }}
+        {{ bm.dot(budget) }}
 #}
-
-{# Importe en el formato de la app, con el símbolo de la moneda de la cuenta. #}
-{% macro money(value, currency) -%}
-    {{ value|number_format(2, ',', '.') }} {{ _self.symbol(currency) }}
-{%- endmacro %}
-
-{# Símbolo de la moneda: €, $, £ o el código. #}
-{% macro symbol(currency) -%}
-    {{ {EUR: '€', USD: '$', GBP: '£'}[currency] ?? currency }}
-{%- endmacro %}
-
-{# Cifra compacta para el panel: sin «,00» si es redonda (526, 1.328), con
-   céntimos si los tiene (109,36). Así nunca se contradice con el estado:
-   500,40 de 500 se ve pasado. #}
-{% macro num(value) -%}
-    {%- set formatted = value|number_format(2, ',', '.') -%}
-    {{ formatted ends with ',00' ? formatted|slice(0, -3) : formatted }}
-{%- endmacro %}
-
-{# num() con el símbolo: «26 €», «109,36 €». #}
-{% macro short_money(value, currency) -%}
-    {{ _self.num(value) }} {{ _self.symbol(currency) }}
-{%- endmacro %}
 
 {# Punto de color: el de la categoría, o un anillo si es de toda la cuenta. #}
 {% macro dot(budget) -%}
@@ -62,23 +43,12 @@
 
 {# Tira de segmentos de un resumen (BudgetRow::segments): un periodo por
    segmento, verde si se cumplió, rojo si no, rayado el en curso y gris los que
-   faltan. Cada uno con su tooltip de Bootstrap (lo inicia js/tooltips.js):
-   «Octubre 2026: 1.690 / 1.600 €, +90 €». #}
-{% macro strip(row, currency, label = '') %}
-    {%- set expense = row.budget.expense -%}
+   faltan. Cada uno con su tooltip de Bootstrap (lo inicia js/tooltips.js),
+   que escribe BudgetLabels::segmentTip(): «Octubre 2026: 1.690 / 1.600 €, +90 €». #}
+{% macro strip(row, label = '') %}
     <span class="budget-strip{{ row.segments|length > 24 ? ' budget-strip--dense' }}" role="img" aria-label="{{ label }}">
         {%- for segment in row.segments -%}
-            {%- set period = segment.period -%}
-            {%- set diff = segment.spent - segment.limit -%}
-            {%- if segment.state == 'future' -%}
-                {%- set tip = period.label|capitalize ~ ': por venir' -%}
-            {%- else -%}
-                {%- set tip = period.label|capitalize ~ (segment.state == 'open' ? ' (en curso)' : '') ~ ': '
-                    ~ _self.num(segment.spent) ~ ' / ' ~ _self.short_money(segment.limit, currency)
-                    ~ (diff > 0 ? ', +' ~ _self.short_money(diff, currency)
-                        : (not expense and segment.state == 'failed' ? ', faltaron ' ~ _self.short_money(-diff, currency) : '')) -%}
-            {%- endif -%}
-            <span class="budget-strip__seg budget-strip__seg--{{ segment.state }}" data-bs-toggle="tooltip" data-bs-title="{{ tip }}"></span>
+            <span class="budget-strip__seg budget-strip__seg--{{ segment.state }}" data-bs-toggle="tooltip" data-bs-title="{{ budget_labels.segmentTip(row, segment) }}"></span>
         {%- endfor -%}
     </span>
 {% endmacro %}
@@ -102,13 +72,13 @@
     {%- set currency = budget.account.currency -%}
     {%- set once = schedule.onceChangeAt(current) -%}
     {%- if once -%}
-        Especial {{ budget.frequency.current }}: normalmente {{ _self.money(once.baseAmount, currency) }}
+        Especial {{ budget.frequency.current }}: normalmente {{ once.baseAmount|money(currency) }}
     {%- else -%}
         {%- set next = schedule.upcomingChange(current) -%}
         {%- if next and next.once -%}
-            {{ _self.money(next.amount, currency) }} solo en {{ next.from.shortLabel }}
+            {{ next.amount|money(currency) }} solo en {{ next.from.shortLabel }}
         {%- elseif next -%}
-            {{ next.amount > schedule.amountAt(next.from.previous) ? 'Sube' : 'Baja' }} a {{ _self.money(next.amount, currency) }} en {{ next.from.shortLabel }}
+            {{ next.amount > schedule.amountAt(next.from.previous) ? 'Sube' : 'Baja' }} a {{ next.amount|money(currency) }} en {{ next.from.shortLabel }}
         {%- endif -%}
     {%- endif -%}
 {%- endmacro %}
