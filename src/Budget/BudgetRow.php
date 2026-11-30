@@ -12,15 +12,24 @@ use App\Entity\Budget;
  * Dos formas:
  *  - **un periodo** (`summary` false): límite, llevado, % transcurrido…;
  *  - **resumen** de varios periodos (las semanas de un mes cerrado, o la vista
- *    de año): cuántos cerrados se cumplieron y cuáles no.
+ *    de año): cuántos cerrados se cumplieron y cuáles no, y el estado de cada
+ *    periodo (`segments`) para la tira del panel.
  *
  * `met` y `closed` se rellenan también en un periodo cerrado (1/1 o 0/1), para
  * que los totales de la vista de año salgan de sumar filas sin distinguir.
  */
 final class BudgetRow
 {
+    /** Estados de un periodo en la tira de un resumen. */
+    public const SEGMENT_MET = 'met';
+    public const SEGMENT_FAILED = 'failed';
+    public const SEGMENT_OPEN = 'open';
+    public const SEGMENT_FUTURE = 'future';
+
     /**
      * @param list<BudgetPeriod> $failed periodos cerrados que no se cumplieron (resumen)
+     * @param list<array{period: BudgetPeriod, state: string, spent: string, limit: string}> $segments
+     *        cada periodo del resumen, en orden, con su estado (SEGMENT_*)
      */
     public function __construct(
         public readonly Budget $budget,
@@ -42,6 +51,7 @@ final class BudgetRow
         public readonly int $met = 0,
         public readonly int $closed = 0,
         public readonly array $failed = [],
+        public readonly array $segments = [],
     ) {}
 
     /** Llevado sobre el límite (un periodo) o cumplidos sobre cerrados (resumen), en %. */

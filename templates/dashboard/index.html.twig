@@ -29,13 +29,12 @@
 {# Zona 3: KPIs #}
 {% include 'components/_stats_cards.html.twig' %}
 
-{# Zona 3b: presupuestos del periodo (solo si hay alguno vigente en él) #}
-{% if not budgetPanel.empty %}
-    {% include 'components/_budget_panel.html.twig' %}
-{% endif %}
-
 {# Zona 4: Gráficos #}
 {% include 'components/_charts.html.twig' %}
+
+{# Zona 4b: presupuestos del periodo. Sin ninguno vigente en él, una invitación a
+   gestionarlos. #}
+{% include 'components/_budget_panel.html.twig' %}
 
 {# Zona 5: Movimientos #}
 <div class="card border shadow-sm" id="table_transactions" data-controller="bulk-select"

@@ -208,6 +208,21 @@ final class BudgetPeriod
         };
     }
 
+    /**
+     * Nombre dentro del año que se mira, con el mes entero: «octubre», «sem. del
+     * 19 oct», «oct–dic», «2026».
+     */
+    public function name(): string
+    {
+        return $this->frequency === Frequency::Monthly ? self::MONTHS[$this->monthIndex()] : $this->labelWithoutYear();
+    }
+
+    /** «en octubre», «en la sem. del 19 oct», «en oct–dic», «en 2025». */
+    public function inLabel(): string
+    {
+        return 'en ' . ($this->frequency === Frequency::Weekly ? 'la ' : '') . $this->name();
+    }
+
     /** Rango de días de una semana: «9–15 nov», «30 nov – 6 dic». El resto, shortLabel(). */
     public function rangeLabel(): string
     {

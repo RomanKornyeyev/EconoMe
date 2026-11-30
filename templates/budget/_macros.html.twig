@@ -9,7 +9,25 @@
 
 {# Importe en el formato de la app, con el símbolo de la moneda de la cuenta. #}
 {% macro money(value, currency) -%}
-    {{ value|number_format(2, ',', '.') }} {{ {EUR: '€', USD: '$', GBP: '£'}[currency] ?? currency }}
+    {{ value|number_format(2, ',', '.') }} {{ _self.symbol(currency) }}
+{%- endmacro %}
+
+{# Símbolo de la moneda: €, $, £ o el código. #}
+{% macro symbol(currency) -%}
+    {{ {EUR: '€', USD: '$', GBP: '£'}[currency] ?? currency }}
+{%- endmacro %}
+
+{# Cifra compacta para el panel: sin «,00» si es redonda (526, 1.328), con
+   céntimos si los tiene (109,36). Así nunca se contradice con el estado:
+   500,40 de 500 se ve pasado. #}
+{% macro num(value) -%}
+    {%- set formatted = value|number_format(2, ',', '.') -%}
+    {{ formatted ends with ',00' ? formatted|slice(0, -3) : formatted }}
+{%- endmacro %}
+
+{# num() con el símbolo: «26 €», «109,36 €». #}
+{% macro short_money(value, currency) -%}
+    {{ _self.num(value) }} {{ _self.symbol(currency) }}
 {%- endmacro %}
 
 {# Punto de color: el de la categoría, o un anillo si es de toda la cuenta. #}
@@ -21,23 +39,47 @@
     {%- endif -%}
 {%- endmacro %}
 
-{# Barra de progreso. label: texto accesible de la barra. mark: dónde va la
+{# Barra de dinero. label: texto accesible de la barra. mark: dónde va la
    línea del límite (BudgetRow::limitMark): al final si no se ha superado; si
    se ha superado, la barra es lo llevado, la línea queda dentro y el exceso va
-   más intenso. Todo <span>: la lista de móvil la mete dentro de un <button>. #}
+   rayado (rojo en un gasto, verde en una meta). Todo <span>: la lista de móvil
+   la mete dentro de un <button>. #}
 {% macro bar(percent, tone, label = '', mark = null) %}
     <span class="budget-bar" role="img" aria-label="{{ label }}">
         <span class="progress budget-bar__track">
             {% if mark is null or mark >= 100 %}
                 <span class="progress-bar bg-{{ tone }}" style="width: {{ percent }}%"></span>
             {% else %}
-                <span class="progress-bar bg-{{ tone }} bg-opacity-50" style="width: {{ mark }}%"></span>
-                <span class="progress-bar bg-{{ tone }}" style="width: {{ 100 - mark }}%"></span>
+                <span class="progress-bar bg-{{ tone }}" style="width: {{ mark }}%"></span>
+                <span class="progress-bar budget-stripes budget-stripes--{{ tone }}" style="width: {{ 100 - mark }}%"></span>
             {% endif %}
         </span>
         {% if mark is not null %}
             <span class="budget-bar__limit" style="left: {{ mark }}%"></span>
         {% endif %}
+    </span>
+{% endmacro %}
+
+{# Tira de segmentos de un resumen (BudgetRow::segments): un periodo por
+   segmento, verde si se cumplió, rojo si no, rayado el en curso y gris los que
+   faltan. Cada uno con su tooltip de Bootstrap (lo inicia js/tooltips.js):
+   «Octubre 2026: 1.690 / 1.600 €, +90 €». #}
+{% macro strip(row, currency, label = '') %}
+    {%- set expense = row.budget.expense -%}
+    <span class="budget-strip{{ row.segments|length > 24 ? ' budget-strip--dense' }}" role="img" aria-label="{{ label }}">
+        {%- for segment in row.segments -%}
+            {%- set period = segment.period -%}
+            {%- set diff = segment.spent - segment.limit -%}
+            {%- if segment.state == 'future' -%}
+                {%- set tip = period.label|capitalize ~ ': por venir' -%}
+            {%- else -%}
+                {%- set tip = period.label|capitalize ~ (segment.state == 'open' ? ' (en curso)' : '') ~ ': '
+                    ~ _self.num(segment.spent) ~ ' / ' ~ _self.short_money(segment.limit, currency)
+                    ~ (diff > 0 ? ', +' ~ _self.short_money(diff, currency)
+                        : (not expense and segment.state == 'failed' ? ', faltaron ' ~ _self.short_money(-diff, currency) : '')) -%}
+            {%- endif -%}
+            <span class="budget-strip__seg budget-strip__seg--{{ segment.state }}" data-bs-toggle="tooltip" data-bs-title="{{ tip }}"></span>
+        {%- endfor -%}
     </span>
 {% endmacro %}
 

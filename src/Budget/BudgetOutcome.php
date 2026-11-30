@@ -30,7 +30,7 @@ enum BudgetOutcome: string
 
     // Varios periodos cerrados: semanas de un mes pasado, o la vista de año
     case AllMet = 'all_met';
-    case MostlyMet = 'mostly_met';     // 80 % o más
+    case MostlyMet = 'mostly_met';     // 80 % o más (aviso: algo falló; solo AllMet es verde)
     case PartlyMet = 'partly_met';     // 50 % o más
     case RarelyMet = 'rarely_met';     // menos del 50 %
 
@@ -39,9 +39,9 @@ enum BudgetOutcome: string
     {
         return match ($this) {
             self::Over, self::Exceeded, self::GoalMissed, self::RarelyMet => 0,
-            self::Near, self::Fast, self::PartlyMet                       => 1,
+            self::Near, self::Fast, self::MostlyMet, self::PartlyMet      => 1,
             self::OnTrack, self::GoalPending, self::Running               => 2,
-            self::Met, self::GoalReached, self::AllMet, self::MostlyMet   => 3,
+            self::Met, self::GoalReached, self::AllMet                    => 3,
             self::Pending                                                 => 4,
         };
     }

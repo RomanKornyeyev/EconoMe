@@ -636,6 +636,137 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     background-color: var(--bs-emphasis-color);
 }
 
+/* Rayado: el exceso de una barra superada (rojo en un gasto, verde en una meta)
+   y el periodo en curso de una tira. Deja ver el fondo de la pista entre rayas. */
+.budget-stripes,
+.budget-strip__seg--open {
+    background-image: repeating-linear-gradient(-45deg, var(--budget-stripe) 0 .25rem, transparent .25rem .45rem);
+}
+
+.progress-bar.budget-stripes {
+    background-color: transparent;
+}
+
+.budget-stripes--danger    { --budget-stripe: var(--bs-danger); }
+.budget-stripes--success   { --budget-stripe: var(--bs-success); }
+.budget-stripes--warning   { --budget-stripe: var(--bs-warning); }
+.budget-stripes--secondary { --budget-stripe: var(--bs-secondary-color); }
+
+/* Tira de segmentos: un periodo por segmento (semanas de un mes cerrado, meses
+   del año…). Con muchos (las ~52 semanas del año), huecos de 1 px. */
+.budget-strip {
+    display: flex;
+    gap: 3px;
+    height: .5rem;
+}
+
+.budget-strip--dense {
+    gap: 1px;
+}
+
+.budget-strip__seg {
+    flex: 1 1 0;
+    min-width: 1px;
+    border-radius: 2px;
+    background-color: var(--bs-secondary-bg);
+}
+
+.budget-strip__seg--met    { background-color: var(--bs-success); }
+.budget-strip__seg--failed { background-color: var(--bs-danger); }
+.budget-strip__seg--open   { --budget-stripe: var(--bs-secondary-color); }
+
+/* Leyenda de las tiras, en la cabecera de la vista de año. */
+.budget-legend {
+    gap: .75rem;
+    align-items: center;
+}
+
+.budget-legend .budget-strip__seg {
+    display: inline-block;
+    width: .625rem;
+    height: .625rem;
+    margin-right: .3rem;
+    vertical-align: -1px;
+}
+
+/* Fila del panel del dashboard. En móvil, dos líneas (nombre y estado; barra y
+   cifra); desde lg, una: nombre · barra · cifra · estado, con columnas fijas
+   para que las barras de todas las filas se alineen. */
+.budget-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name pill" "bar amount";
+    align-items: center;
+    column-gap: .75rem;
+    row-gap: .5rem;
+}
+
+.budget-row__name {
+    grid-area: name;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    font-weight: 600;
+    color: var(--bs-body-color);
+}
+
+.budget-row__pill   { grid-area: pill; justify-self: end; }
+.budget-row__bar    { grid-area: bar; min-width: 0; }
+
+.budget-row__amount {
+    grid-area: amount;
+    justify-self: end;
+    white-space: nowrap;
+    font-size: .875rem;
+    color: var(--bs-secondary-color);
+}
+
+.budget-row__amount strong {
+    font-size: 1rem;
+    color: var(--bs-body-color);
+}
+
+@media (min-width: 992px) {
+    .budget-row {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 15rem 11.5rem;
+        grid-template-areas: "name bar amount pill";
+        column-gap: 1.5rem;
+    }
+}
+
+/* Etiqueta de estado: «+26 €», «272 € libres», «Sem. del 19 oct»… */
+.budget-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    padding: .2rem .625rem;
+    border: 1px solid;
+    border-radius: var(--bs-border-radius-pill);
+    font-size: .8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* «Ver N más» / «Ver menos» al pie del panel (collapse de Bootstrap). */
+.budget-more {
+    width: 100%;
+    border: 0;
+    border-top: var(--bs-border-width) solid var(--bs-border-color);
+    color: var(--bs-link-color);
+    font-size: .875rem;
+    text-align: center;
+}
+
+.budget-more:hover {
+    color: var(--bs-link-hover-color);
+}
+
+.budget-more[aria-expanded="true"] .budget-more__closed,
+.budget-more[aria-expanded="false"] .budget-more__open {
+    display: none;
+}
+
 /* Opción de radio en forma de tarjeta (ámbito del alta, alcance del cambio de
    importe). El borde marca la elegida sin JS. */
 .budget-option {

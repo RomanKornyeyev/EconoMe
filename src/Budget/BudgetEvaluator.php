@@ -273,12 +273,24 @@ class BudgetEvaluator
             return $this->single($budget, $schedule, $open[0] ?? $periods[0], $entries, $today, false);
         }
 
-        foreach ($closed as $period) {
-            if (self::isSuccess($budget, $this->sum($entries, $period)[0], $schedule->amountAt($period) ?? '0')) {
+        // Cada periodo con su estado, para la tira. Solo los cerrados cuentan en
+        // «X de Y»: el en curso y los futuros aún no se pueden juzgar.
+        $segments = [];
+        foreach ($periods as $period) {
+            $limit = $schedule->amountAt($period) ?? '0.00';
+            [$spent] = $this->sum($entries, $period);
+            if ($period->isFuture($today)) {
+                $state = BudgetRow::SEGMENT_FUTURE;
+            } elseif (!$period->isClosed($today)) {
+                $state = BudgetRow::SEGMENT_OPEN;
+            } elseif (self::isSuccess($budget, $spent, $limit)) {
+                $state = BudgetRow::SEGMENT_MET;
                 $met++;
             } else {
+                $state = BudgetRow::SEGMENT_FAILED;
                 $failed[] = $period;
             }
+            $segments[] = ['period' => $period, 'state' => $state, 'spent' => $spent, 'limit' => $limit];
         }
 
         $ratio = $met / \count($closed);
@@ -298,6 +310,7 @@ class BudgetEvaluator
             met: $met,
             closed: \count($closed),
             failed: $failed,
+            segments: $segments,
         );
     }
 

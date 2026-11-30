@@ -223,6 +223,8 @@ class BudgetEvaluatorTest extends TestCase
         $this->assertSame(BudgetOutcome::PartlyMet, $ocio->outcome);
         $this->assertSame([3, 4], [$ocio->met, $ocio->closed], 'las 4 semanas que empiezan en octubre');
         $this->assertSame('2026-10-12', $ocio->failed[0]->key());
+        $this->assertSame(['met', 'failed', 'met', 'met'], array_column($ocio->segments, 'state'), 'la tira: una semana por segmento');
+        $this->assertSame('55.00', $ocio->segments[1]['spent']);
 
         $seguros = self::byName($panel->rows, 'Seguros');
         $this->assertSame(BudgetOutcome::Running, $seguros->outcome, 'el trimestre sigue abierto');
@@ -254,6 +256,14 @@ class BudgetEvaluatorTest extends TestCase
         $this->assertSame(['2026-02-01', '2026-05-01', '2026-10-01'], array_map(fn ($p) => $p->key(), $row->failed));
         $this->assertSame(BudgetOutcome::PartlyMet, $row->outcome);
         $this->assertSame(70, $panel->periodsPercent());
+
+        // La tira: los 12 meses; noviembre en curso y diciembre por venir no
+        // cuentan en «7 de 10».
+        $this->assertSame(
+            ['met', 'failed', 'met', 'met', 'failed', 'met', 'met', 'met', 'met', 'failed', 'open', 'future'],
+            array_column($row->segments, 'state'),
+        );
+        $this->assertSame('420.00', $row->segments[6]['limit'], 'cada segmento con el límite de su tramo');
     }
 
     public function testMesFuturoPendienteConImportePuntual(): void

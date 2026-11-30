@@ -143,5 +143,13 @@ class BudgetPeriodTest extends TestCase
         $this->assertSame('sem. del 9 nov', $week->labelWithoutYear());
         $this->assertSame('nov', $november->labelWithoutYear());
         $this->assertSame('oct–dic', BudgetPeriod::containing(Frequency::Quarterly, self::day('2026-11-11'))->labelWithoutYear());
+
+        // Para el panel: «en octubre», «en la sem. del 9 nov», «en 2026».
+        $this->assertSame('noviembre', $november->name());
+        $this->assertSame('sem. del 9 nov', $week->name());
+        $this->assertSame('en noviembre', $november->inLabel());
+        $this->assertSame('en la sem. del 9 nov', $week->inLabel());
+        $this->assertSame('en oct–dic', BudgetPeriod::containing(Frequency::Quarterly, self::day('2026-11-11'))->inLabel());
+        $this->assertSame('en 2026', BudgetPeriod::containing(Frequency::Yearly, self::day('2026-11-11'))->inLabel());
     }
 }
