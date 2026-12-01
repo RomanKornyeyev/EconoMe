@@ -7,7 +7,8 @@
     tira de segmentos. Lo decide BudgetEvaluator (BudgetRow::summary). En el mes
     en curso cada uno enseña su periodo de ahora: el semanal, esta semana.
 
-    Una sola lista, por urgencia: se ven 3 filas y el resto tras «Ver N más».
+    Gastos arriba e ingresos debajo, cada grupo con su separador y por
+    urgencia (BudgetPanel::byType). Se ven 3 filas y el resto tras «Ver N más».
     Cada fila lleva a sus movimientos de esas fechas (budget_transactions). Entre
     vistas solo cambia la cabecera: «día 11 de 30», «mes cerrado · cumpliste 3
     de 5», «75 % de periodos cumplidos».
@@ -55,8 +56,12 @@
     </div>
     {% else %}
 
-    <div class="list-group list-group-flush">
-        {% for row in panel.rows %}
+    {# border-bottom-0: como hijo directo de la tarjeta, Bootstrap le hereda el
+       borde de abajo, que se sumaba al de lo plegable (o al del pie, plegado) y
+       dejaba una raya doble. #}
+    <div class="list-group list-group-flush border-bottom-0">
+        {% set group = null %}
+        {% for row in panel.byType %}
             {# A partir de la cuarta, las filas van en un solo contenedor plegable:
                animar cada fila por separado va a tirones (su padding no se anima). #}
             {% if loop.index == visible + 1 %}
@@ -65,6 +70,22 @@
                 <div class="list-group list-group-flush border-top">
             {% endif %}
             {% set budget = row.budget %}
+
+            {# Separador al empezar cada grupo: gastos arriba, ingresos debajo. Va
+               tras el plegable, así que si un grupo empieza oculto, su
+               separador también. #}
+            {% if budget.type != group %}
+                {% set group = budget.type %}
+                <div class="list-group-item budget-group">
+                    <h6 class="budget-group__title">
+                        {%- if budget.expense -%}
+                            <i class="fa-solid fa-arrow-trend-down" aria-hidden="true"></i>Gastos <span>· límites</span>
+                        {%- else -%}
+                            <i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i>Ingresos <span>· metas</span>
+                        {%- endif -%}
+                    </h6>
+                </div>
+            {% endif %}
             {% set outcome = row.outcome %}
             {% set tone = outcome.tone %}
             {# Etiqueta de estado, corta, y su tooltip con el detalle. #}

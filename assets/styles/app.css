@@ -735,6 +735,31 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     }
 }
 
+/* Separador de grupo del panel: «↘ Gastos · límites», «↗ Ingresos · metas»,
+   con el fondo de la cabecera de la tarjeta. */
+.budget-group {
+    padding-top: .5rem;
+    padding-bottom: .5rem;
+    background-color: var(--bs-tertiary-bg);
+}
+
+.budget-group__title {
+    margin: 0;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--bs-body-color);
+}
+
+.budget-group__title i {
+    margin-right: .5rem;
+    color: var(--bs-secondary-color);
+}
+
+.budget-group__title span {
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+}
+
 /* Etiqueta de estado: «+26 €», «272 € libres», «Sem. del 19 oct»… */
 .budget-pill {
     display: inline-flex;

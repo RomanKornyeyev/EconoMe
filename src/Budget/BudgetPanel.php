@@ -29,6 +29,20 @@ final class BudgetPanel
         return $this->rows === [];
     }
 
+    /**
+     * Las filas como las pinta el panel: primero los gastos y luego los
+     * ingresos, cada grupo en su orden de urgencia. `rows` sigue por urgencia a
+     * secas (la nota del KPI nombra los en riesgo en ese orden).
+     *
+     * @return list<BudgetRow>
+     */
+    public function byType(): array
+    {
+        $expenses = array_filter($this->rows, fn (BudgetRow $row) => $row->budget->isExpense());
+
+        return [...array_values($expenses), ...array_values(array_diff_key($this->rows, $expenses))];
+    }
+
     /** Filas que van bien: el «4 de 6 van bien» del periodo en curso. */
     public function goodCount(): int
     {
