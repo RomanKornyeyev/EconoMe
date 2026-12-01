@@ -43,6 +43,9 @@ class BudgetEvaluator
      *  - vista de año: todos sus periodos del año (los semanales, los que empiezan
      *    en él), resumidos en cumplidos sobre cerrados.
      *
+     * Solo se evalúan los periodos de su vigencia, pero la tira de un resumen
+     * cubre todos los de la vista: los de fuera, como hueco.
+     *
      * @param list<Budget> $budgets
      */
     public function panel(Account $account, array $budgets, int $year, int $month, \DateTimeImmutable $today): BudgetPanel
@@ -53,26 +56,26 @@ class BudgetEvaluator
         $viewTo = $yearView ? new \DateTimeImmutable("$year-12-31") : $viewFrom->modify('last day of this month');
         $tense = $viewTo < $today ? 'past' : ($viewFrom > $today ? 'future' : 'current');
 
+        // Por presupuesto, los periodos de la vista ($inView, para la tira) y, de
+        // ellos, los de su vigencia ($periods, los que se evalúan).
         $plans = [];
         foreach ($budgets as $budget) {
             $schedule = $budget->getSchedule();
-            $periods = array_values(array_filter(
-                $this->periodsInView($budget, $yearView, $viewFrom, $viewTo, $tense, $today),
-                fn (BudgetPeriod $period) => $schedule->covers($period),
-            ));
+            $inView = $this->periodsInView($budget, $yearView, $viewFrom, $viewTo, $tense, $today);
+            $periods = array_values(array_filter($inView, fn (BudgetPeriod $period) => $schedule->covers($period)));
             if ($periods !== []) {
-                $plans[] = [$budget, $schedule, $periods];
+                $plans[] = [$budget, $schedule, $periods, $inView];
             }
         }
 
         $entries = $this->entriesFor($account, $plans);
 
         $rows = [];
-        foreach ($plans as [$budget, $schedule, $periods]) {
+        foreach ($plans as [$budget, $schedule, $periods, $inView]) {
             $own = $entries[spl_object_id($budget)];
             $rows[] = \count($periods) === 1
                 ? $this->single($budget, $schedule, $periods[0], $own, $today, $tense === 'past')
-                : $this->summary($budget, $schedule, $periods, $own, $today);
+                : $this->summary($budget, $schedule, $periods, $inView, $own, $today);
         }
 
         usort($rows, fn (BudgetRow $a, BudgetRow $b) => [$a->outcome->rank(), $a->budget->getName()] <=> [$b->outcome->rank(), $b->budget->getName()]);
@@ -260,7 +263,11 @@ class BudgetEvaluator
     }
 
     /** @param list<BudgetPeriod> $periods */
-    private function summary(Budget $budget, AmountSchedule $schedule, array $periods, array $entries, \DateTimeImmutable $today): BudgetRow
+    /**
+     * @param list<BudgetPeriod> $periods los de la vigencia: los que se evalúan
+     * @param list<BudgetPeriod> $inView  todos los de la vista, para la tira
+     */
+    private function summary(Budget $budget, AmountSchedule $schedule, array $periods, array $inView, array $entries, \DateTimeImmutable $today): BudgetRow
     {
         $met = 0;
         $failed = [];
@@ -274,10 +281,16 @@ class BudgetEvaluator
             return $this->single($budget, $schedule, $open[0] ?? $periods[0], $entries, $today, false);
         }
 
-        // Cada periodo con su estado, para la tira. Solo los cerrados cuentan en
-        // «X de Y»: el en curso y los futuros aún no se pueden juzgar.
+        // Cada periodo de la vista con su estado, para la tira: así cubre siempre
+        // el mes o el año entero, y lo que cae fuera de la vigencia va como
+        // hueco. Solo los cerrados de la vigencia cuentan en «X de Y»: el en
+        // curso y los futuros aún no se pueden juzgar.
         $segments = [];
-        foreach ($periods as $period) {
+        foreach ($inView as $period) {
+            if (!$schedule->covers($period)) {
+                $segments[] = ['period' => $period, 'state' => BudgetRow::SEGMENT_NONE, 'spent' => '0.00', 'limit' => '0.00'];
+                continue;
+            }
             $limit = $schedule->amountAt($period) ?? '0.00';
             [$spent] = $this->sum($entries, $period);
             if ($period->isFuture($today)) {
@@ -319,7 +332,8 @@ class BudgetEvaluator
      * Movimientos de cada plan ya filtrados por su presupuesto (tipo y ámbito), de
      * una sola consulta sobre el rango que cubren todos.
      *
-     * @param list<array{0: Budget, 1: AmountSchedule, 2: list<BudgetPeriod>}> $plans
+     * @param list<array{0: Budget, 1: AmountSchedule, 2: list<BudgetPeriod>, 3: list<BudgetPeriod>}> $plans
+     *        los movimientos se piden para los periodos de la vigencia (2): los huecos no los necesitan
      * @return array<int, list<array{date: string, total: string, recurring: string}>> spl_object_id del presupuesto => movimientos
      */
     private function entriesFor(Account $account, array $plans): array

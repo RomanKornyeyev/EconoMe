@@ -13,7 +13,9 @@ use App\Entity\Budget;
  *  - **un periodo** (`summary` false): límite, llevado, % transcurrido…;
  *  - **resumen** de varios periodos (las semanas de un mes cerrado, o la vista
  *    de año): cuántos cerrados se cumplieron y cuáles no, y el estado de cada
- *    periodo (`segments`) para la tira del panel.
+ *    periodo (`segments`) para la tira del panel. La tira cubre toda la vista:
+ *    los periodos fuera de la vigencia van como hueco (SEGMENT_NONE) y no
+ *    cuentan en nada.
  *
  * `met` y `closed` se rellenan también en un periodo cerrado (1/1 o 0/1), para
  * que los totales de la vista de año salgan de sumar filas sin distinguir.
@@ -25,16 +27,19 @@ final class BudgetRow
     public const SEGMENT_FAILED = 'failed';
     public const SEGMENT_OPEN = 'open';
     public const SEGMENT_FUTURE = 'future';
+    /** Fuera de la vigencia del presupuesto: antes de su inicio o tras su fin. */
+    public const SEGMENT_NONE = 'none';
 
     /**
      * @param list<BudgetPeriod> $failed periodos cerrados que no se cumplieron (resumen)
      * @param list<array{period: BudgetPeriod, state: string, spent: string, limit: string}> $segments
-     *        cada periodo del resumen, en orden, con su estado (SEGMENT_*)
+     *        cada periodo de la vista, en orden, con su estado (SEGMENT_*); en
+     *        los huecos, spent y limit van a 0
      */
     public function __construct(
         public readonly Budget $budget,
         public readonly BudgetOutcome $outcome,
-        /** Primer y último periodo mirados (el mismo si es uno). */
+        /** Primer y último periodo mirados dentro de la vigencia (el mismo si es uno). */
         public readonly BudgetPeriod $from,
         public readonly BudgetPeriod $to,
         public readonly bool $summary = false,

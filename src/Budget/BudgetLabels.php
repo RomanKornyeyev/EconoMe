@@ -129,13 +129,16 @@ final class BudgetLabels
     /**
      * Tooltip de un segmento de la tira: «Octubre 2026: 1.690 / 1.600 €, +90
      * €», «Semana del 5 oct 2026: 0 / 350 €, faltaron 350 €», «Diciembre 2026:
-     * por venir».
+     * por venir», «Enero 2026: sin presupuesto».
      *
      * @param array{period: BudgetPeriod, state: string, spent: string, limit: string} $segment
      */
     public function segmentTip(BudgetRow $row, array $segment): string
     {
         $label = self::capitalize($segment['period']->label());
+        if ($segment['state'] === BudgetRow::SEGMENT_NONE) {
+            return $label . ': sin presupuesto';
+        }
         if ($segment['state'] === BudgetRow::SEGMENT_FUTURE) {
             return $label . ': por venir';
         }

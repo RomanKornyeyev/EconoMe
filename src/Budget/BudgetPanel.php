@@ -43,6 +43,18 @@ final class BudgetPanel
         return [...array_values($expenses), ...array_values(array_diff_key($this->rows, $expenses))];
     }
 
+    /** ¿Alguna tira tiene huecos (periodos fuera de la vigencia)? Para la leyenda. */
+    public function hasGaps(): bool
+    {
+        foreach ($this->rows as $row) {
+            if (\in_array(BudgetRow::SEGMENT_NONE, array_column($row->segments, 'state'), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Filas que van bien: el «4 de 6 van bien» del periodo en curso. */
     public function goodCount(): int
     {

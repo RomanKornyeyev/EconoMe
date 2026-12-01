@@ -264,6 +264,48 @@ class BudgetEvaluatorTest extends TestCase
             array_column($row->segments, 'state'),
         );
         $this->assertSame('420.00', $row->segments[6]['limit'], 'cada segmento con el límite de su tramo');
+        $this->assertFalse($panel->hasGaps(), 'vigente todo el año: sin huecos');
+    }
+
+    public function testLaTiraCubreTodaLaVistaConHuecosFueraDeVigencia(): void
+    {
+        $budgets = [
+            $this->budget('expense', Frequency::Monthly, $this->category(self::ALIMENTACION, 'Alimentación'), '2026-09-01', ['2026-09-01' => '400']),
+            $this->budget('expense', Frequency::Monthly, $this->category(self::OCIO, 'Ocio'), '2026-01-01', ['2026-01-01' => '50'], '2026-06-30'),
+            $this->budget('expense', Frequency::Weekly, $this->category(self::RESTAURANTES, 'Restaurantes'), '2026-10-14', ['2026-10-12' => '40']),
+        ];
+        $evaluator = $this->evaluator([
+            [self::ALIMENTACION, 'expense', '2026-09-10', '300.00'],
+            [self::ALIMENTACION, 'expense', '2026-10-10', '450.00'],
+        ]);
+
+        $year = $evaluator->panel($this->account, $budgets, 2026, 0, self::today());
+        $this->assertTrue($year->hasGaps());
+
+        // Empezó en septiembre: los 12 meses, con enero–agosto como hueco.
+        $alimentacion = self::byName($year->rows, 'Alimentación');
+        $this->assertSame(
+            [...array_fill(0, 8, 'none'), 'met', 'failed', 'open', 'future'],
+            array_column($alimentacion->segments, 'state'),
+        );
+        $this->assertSame([1, 2], [$alimentacion->met, $alimentacion->closed], 'los huecos no cuentan');
+        $this->assertSame(['2026-10-01'], array_map(fn ($p) => $p->key(), $alimentacion->failed));
+        $this->assertSame(['2026-09-01', '2026-12-01'], [$alimentacion->from->key(), $alimentacion->to->key()], 'from y to, dentro de la vigencia');
+        $this->assertSame(['0.00', '0.00'], [$alimentacion->segments[0]['spent'], $alimentacion->segments[0]['limit']]);
+
+        // Terminó en junio: julio–diciembre como hueco.
+        $ocio = self::byName($year->rows, 'Ocio');
+        $this->assertSame([...array_fill(0, 6, 'met'), ...array_fill(0, 6, 'none')], array_column($ocio->segments, 'state'));
+        $this->assertSame([6, 6], [$ocio->met, $ocio->closed]);
+        $this->assertSame(BudgetOutcome::AllMet, $ocio->outcome);
+
+        // En un mes cerrado, igual: octubre tiene 4 semanas y la del 5 aún no
+        // tenía presupuesto.
+        $october = $evaluator->panel($this->account, $budgets, 2026, 10, self::today());
+        $restaurantes = self::byName($october->rows, 'Restaurantes');
+        $this->assertSame(['none', 'met', 'met', 'met'], array_column($restaurantes->segments, 'state'));
+        $this->assertSame([3, 3], [$restaurantes->met, $restaurantes->closed]);
+        $this->assertSame('2026-10-12', $restaurantes->from->key());
     }
 
     public function testMesFuturoPendienteConImportePuntual(): void

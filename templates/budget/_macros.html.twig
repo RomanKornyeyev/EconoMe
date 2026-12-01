@@ -42,8 +42,9 @@
 {% endmacro %}
 
 {# Tira de segmentos de un resumen (BudgetRow::segments): un periodo por
-   segmento, verde si se cumplió, rojo si no, rayado el en curso y gris los que
-   faltan. Cada uno con su tooltip de Bootstrap (lo inicia js/tooltips.js),
+   segmento, verde si se cumplió, rojo si no, rayado el en curso, gris los que
+   faltan y hueco (solo contorno) lo que cae fuera de la vigencia. Cada uno con
+   su tooltip de Bootstrap (lo inicia js/tooltips.js),
    que escribe BudgetLabels::segmentTip(): «Octubre 2026: 1.690 / 1.600 €, +90 €». #}
 {% macro strip(row, label = '') %}
     <span class="budget-strip{{ row.segments|length > 24 ? ' budget-strip--dense' }}" role="img" aria-label="{{ label }}">

@@ -39,6 +39,9 @@
                     <span><span class="budget-strip__seg budget-strip__seg--met"></span>cumplido</span>
                     <span><span class="budget-strip__seg budget-strip__seg--failed"></span>no</span>
                     <span><span class="budget-strip__seg budget-strip__seg--open"></span>en curso</span>
+                    {% if panel.hasGaps %}
+                        <span><span class="budget-strip__seg budget-strip__seg--none"></span>sin presupuesto</span>
+                    {% endif %}
                 </span>
             {% endif %}
             <a href="{{ path('budget_index', {account: currentAccount.id}) }}" class="ms-auto small">Gestionar</a>

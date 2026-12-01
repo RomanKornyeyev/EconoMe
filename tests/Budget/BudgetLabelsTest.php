@@ -232,6 +232,7 @@ class BudgetLabelsTest extends TestCase
         $this->assertSame('Septiembre 2026: 480 / 500 €', $this->labels->segmentTip($expense, $segment('2026-09-01', 'met', '480.00')));
         $this->assertSame('Noviembre 2026 (en curso): 400 / 500 €', $this->labels->segmentTip($expense, $segment('2026-11-01', 'open', '400.00')));
         $this->assertSame('Diciembre 2026: por venir', $this->labels->segmentTip($expense, $segment('2026-12-01', 'future', '0.00')));
+        $this->assertSame('Enero 2026: sin presupuesto', $this->labels->segmentTip($expense, $segment('2026-01-01', 'none', '0.00', '0.00')));
 
         $income = $this->summary($this->budget(Budget::TYPE_INCOME, Frequency::Weekly), BudgetOutcome::PartlyMet, 2, 4);
         $this->assertSame('Semana del 5 oct 2026: 0 / 350 €, faltaron 350 €',
