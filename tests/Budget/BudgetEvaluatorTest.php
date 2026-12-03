@@ -120,6 +120,9 @@ class BudgetEvaluatorTest extends TestCase
         $this->assertSame('46.50', $ocio->spent, 'solo la semana del 9 nov');
         $this->assertSame(5, $ocio->daysLeft);
         $this->assertSame(86.0, $ocio->limitMark(), 'pasado: el límite (40) queda dentro de la barra de lo llevado (46,50)');
+        $this->assertSame(['met', 'met', 'open', 'future', 'future', 'future'], array_column($ocio->segments, 'state'), 'con la tira de las semanas que tocan noviembre');
+        $this->assertSame([BudgetOutcome::Over, 100], [$ocio->segments[2]['outcome'], $ocio->segments[2]['fill']], 'pasado: relleno hasta el final');
+        $this->assertFalse(self::byName($panel->rows, 'Alimentación')->hasStrip(), 'un mensual en su mes: barra');
 
         $this->assertSame(BudgetOutcome::Near, $panel->rows[1]->outcome);
         $this->assertSame(91, $panel->rows[1]->percent());
@@ -218,13 +221,16 @@ class BudgetEvaluatorTest extends TestCase
         $this->assertSame(BudgetOutcome::Exceeded, $alimentacion->outcome, 'octubre se juzga contra su límite: 420');
         $this->assertSame('-11.20', $alimentacion->remaining());
 
+        // Las 5 semanas que tocan octubre, también la del 28 sep (1–4 oct) y la
+        // del 26 oct (hasta el 1 nov).
         $ocio = self::byName($panel->rows, 'Ocio');
         $this->assertTrue($ocio->summary);
-        $this->assertSame(BudgetOutcome::PartlyMet, $ocio->outcome);
-        $this->assertSame([3, 4], [$ocio->met, $ocio->closed], 'las 4 semanas que empiezan en octubre');
+        $this->assertSame(BudgetOutcome::MostlyMet, $ocio->outcome);
+        $this->assertSame([4, 5], [$ocio->met, $ocio->closed]);
         $this->assertSame('2026-10-12', $ocio->failed[0]->key());
-        $this->assertSame(['met', 'failed', 'met', 'met'], array_column($ocio->segments, 'state'), 'la tira: una semana por segmento');
-        $this->assertSame('55.00', $ocio->segments[1]['spent']);
+        $this->assertSame(['met', 'met', 'failed', 'met', 'met'], array_column($ocio->segments, 'state'), 'la tira: una semana por segmento');
+        $this->assertSame('55.00', $ocio->segments[2]['spent']);
+        $this->assertSame(['2026-09-28', '2026-10-26'], [$ocio->from->key(), $ocio->to->key()]);
 
         $seguros = self::byName($panel->rows, 'Seguros');
         $this->assertSame(BudgetOutcome::Running, $seguros->outcome, 'el trimestre sigue abierto');
@@ -299,13 +305,125 @@ class BudgetEvaluatorTest extends TestCase
         $this->assertSame([6, 6], [$ocio->met, $ocio->closed]);
         $this->assertSame(BudgetOutcome::AllMet, $ocio->outcome);
 
-        // En un mes cerrado, igual: octubre tiene 4 semanas y la del 5 aún no
-        // tenía presupuesto.
+        // En un mes cerrado, igual: octubre toca 5 semanas y las del 28 sep y
+        // el 5 oct aún no tenían presupuesto.
         $october = $evaluator->panel($this->account, $budgets, 2026, 10, self::today());
         $restaurantes = self::byName($october->rows, 'Restaurantes');
-        $this->assertSame(['none', 'met', 'met', 'met'], array_column($restaurantes->segments, 'state'));
+        $this->assertSame(['none', 'none', 'met', 'met', 'met'], array_column($restaurantes->segments, 'state'));
         $this->assertSame([3, 3], [$restaurantes->met, $restaurantes->closed]);
         $this->assertSame('2026-10-12', $restaurantes->from->key());
+    }
+
+    /**
+     * Mes en curso: el semanal habla de esta semana (cifra, etiqueta y urgencia)
+     * y su tira enseña las semanas que tocan el mes, con esta rellena.
+     */
+    public function testMesEnCursoElSemanalHablaDeEstaSemanaConLaTiraDelMes(): void
+    {
+        $ocio = $this->budget('expense', Frequency::Weekly, $this->category(self::OCIO, 'Ocio'), '2026-01-05', ['2026-01-05' => '40']);
+        $evaluator = $this->evaluator([
+            [self::OCIO, 'expense', '2026-10-27', '50.00'], // la semana del 26 oct, que toca noviembre
+            [self::OCIO, 'expense', '2026-11-03', '10.00'],
+            [self::OCIO, 'expense', '2026-11-10', '30.00'], // 75 % el miércoles: rápido (43 % de la semana)
+        ]);
+
+        $row = $evaluator->panel($this->account, [$ocio], 2026, 11, self::today())->rows[0];
+
+        $this->assertFalse($row->summary);
+        $this->assertTrue($row->hasStrip());
+        $this->assertSame('2026-11-09', $row->period()->key(), 'la fila es de esta semana');
+        $this->assertSame(BudgetOutcome::Fast, $row->outcome);
+        $this->assertSame(['30.00', '40.00', 43, 5], [$row->spent, $row->limit, $row->elapsed, $row->daysLeft]);
+        $this->assertSame([0, 0], [$row->met, $row->closed], 'los de esta semana, no los de la tira');
+
+        $this->assertSame(['failed', 'met', 'open', 'future', 'future', 'future'], array_column($row->segments, 'state'));
+        $this->assertSame([BudgetOutcome::Fast, 75], [$row->segments[2]['outcome'], $row->segments[2]['fill']], 'el en curso, relleno');
+        $this->assertSame([null, null], [$row->segments[1]['outcome'], $row->segments[1]['fill']], 'los demás, sin relleno');
+    }
+
+    /** Mes en curso: un semanal que aún no ha empezado o que ya terminó también sale, con su tira. */
+    public function testMesEnCursoSemanalQueEmpiezaLuegoOQueYaTermino(): void
+    {
+        $upcoming = $this->budget('expense', Frequency::Weekly, $this->category(self::OCIO, 'Ocio'), '2026-11-16', ['2026-11-16' => '40']);
+        $ended = $this->budget('expense', Frequency::Weekly, $this->category(self::RESTAURANTES, 'Restaurantes'), '2026-01-05', ['2026-01-05' => '30'], '2026-11-08');
+        $evaluator = $this->evaluator([[self::RESTAURANTES, 'expense', '2026-11-04', '35.00']]);
+
+        $panel = $evaluator->panel($this->account, [$upcoming, $ended], 2026, 11, self::today());
+
+        // Empieza la semana que viene: «Por empezar», de su primera semana.
+        $ocio = self::byName($panel->rows, 'Ocio');
+        $this->assertSame(BudgetOutcome::Pending, $ocio->outcome);
+        $this->assertSame('2026-11-16', $ocio->period()->key());
+        $this->assertSame(['none', 'none', 'none', 'future', 'future', 'future'], array_column($ocio->segments, 'state'));
+
+        // Terminó la semana pasada: la fila es su última semana.
+        $restaurantes = self::byName($panel->rows, 'Restaurantes');
+        $this->assertSame(BudgetOutcome::Exceeded, $restaurantes->outcome);
+        $this->assertSame('2026-11-02', $restaurantes->period()->key());
+        $this->assertSame(['met', 'failed', 'none', 'none', 'none', 'none'], array_column($restaurantes->segments, 'state'));
+
+        $this->assertSame(1, $panel->startedCount(), 'el que aún no ha empezado no cuenta en «X de N van bien»');
+    }
+
+    /**
+     * Mes cerrado visto el 1 dic: un semanal que empezó el lunes 30 nov solo
+     * tiene esa semana, aún abierta. «En curso», como un trimestre abierto
+     * visto desde un mes cerrado, y cuenta en «aún en curso» del KPI.
+     */
+    public function testMesCerradoConSoloUnaSemanaAunAbierta(): void
+    {
+        $ocio = $this->budget('expense', Frequency::Weekly, $this->category(self::OCIO, 'Ocio'), '2026-11-30', ['2026-11-30' => '40']);
+        $panel = $this->evaluator([[self::OCIO, 'expense', '2026-11-30', '10.00']])
+            ->panel($this->account, [$ocio], 2026, 11, new \DateTimeImmutable('2026-12-01'));
+        $row = $panel->rows[0];
+
+        $this->assertSame('past', $panel->tense);
+        $this->assertSame(BudgetOutcome::Running, $row->outcome);
+        $this->assertSame('2026-11-30', $row->period()->key());
+        $this->assertSame(['none', 'none', 'none', 'none', 'none', 'open'], array_column($row->segments, 'state'));
+        $this->assertSame([BudgetOutcome::OnTrack, 25], [$row->segments[5]['outcome'], $row->segments[5]['fill']], 'el relleno, con su estado de ahora');
+        $this->assertSame(1, $panel->runningCount());
+    }
+
+    /** Año: sin nada cerrado aún, la fila habla de su periodo en curso, pero con la tira. */
+    public function testVistaDeAnoSinNadaCerradoTiraYPeriodoEnCurso(): void
+    {
+        $alimentacion = $this->budget('expense', Frequency::Monthly, $this->category(self::ALIMENTACION, 'Alimentación'), '2026-11-01', ['2026-11-01' => '400']);
+        $panel = $this->evaluator([[self::ALIMENTACION, 'expense', '2026-11-05', '100.00']])
+            ->panel($this->account, [$alimentacion], 2026, 0, self::today());
+        $row = $panel->rows[0];
+
+        $this->assertFalse($row->summary);
+        $this->assertTrue($row->hasStrip(), 'antes, barra: ahora la tira, como el resto del año');
+        $this->assertSame([BudgetOutcome::OnTrack, '2026-11-01', '100.00'], [$row->outcome, $row->period()->key(), $row->spent]);
+        $this->assertSame([...array_fill(0, 10, 'none'), 'open', 'future'], array_column($row->segments, 'state'));
+        $this->assertSame([BudgetOutcome::OnTrack, 25], [$row->segments[10]['outcome'], $row->segments[10]['fill']]);
+        $this->assertNull($panel->periodsPercent(), 'nada cerrado: sin %');
+    }
+
+    /** Año: un solo periodo vigente y cerrado es un resumen (1 de 1), con la tira. */
+    public function testVistaDeAnoUnSoloPeriodoCerrado(): void
+    {
+        $ocio = $this->budget('expense', Frequency::Monthly, $this->category(self::OCIO, 'Ocio'), '2026-01-01', ['2026-01-01' => '50'], '2026-01-31');
+        $row = $this->evaluator([[self::OCIO, 'expense', '2026-01-10', '30.00']])
+            ->panel($this->account, [$ocio], 2026, 0, self::today())->rows[0];
+
+        $this->assertTrue($row->summary);
+        $this->assertSame([BudgetOutcome::AllMet, 1, 1], [$row->outcome, $row->met, $row->closed]);
+        $this->assertSame(['met', ...array_fill(0, 11, 'none')], array_column($row->segments, 'state'));
+    }
+
+    /** El segmento en curso se rellena también en el año: el trimestre de ahora. */
+    public function testRellenoDelSegmentoEnCurso(): void
+    {
+        $seguros = $this->budget('expense', Frequency::Quarterly, $this->category(self::SEGUROS, 'Seguros'), '2026-01-01', ['2026-01-01' => '350']);
+        $row = $this->evaluator([[self::SEGUROS, 'expense', '2026-10-01', '250.00']])
+            ->panel($this->account, [$seguros], 2026, 0, self::today())->rows[0];
+
+        $this->assertTrue($row->summary);
+        $this->assertSame(['met', 'met', 'met', 'open'], array_column($row->segments, 'state'));
+        // 71 % con el 46 % del trimestre: rápido.
+        $this->assertSame([BudgetOutcome::Fast, 71], [$row->segments[3]['outcome'], $row->segments[3]['fill']]);
     }
 
     public function testMesFuturoPendienteConImportePuntual(): void

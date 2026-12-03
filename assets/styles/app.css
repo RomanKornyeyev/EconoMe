@@ -665,10 +665,18 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
 }
 
 .budget-strip__seg {
+    display: flex;
     flex: 1 1 0;
     min-width: 1px;
+    overflow: hidden;
     border-radius: 2px;
     background-color: var(--bs-secondary-bg);
+}
+
+/* Relleno del segmento en curso: lo llevado, con el color de su estado. Tapa
+   el rayado hasta donde llega; el resto sigue rayado («en curso»). */
+.budget-strip__fill {
+    flex: none;
 }
 
 .budget-strip__seg--met    { background-color: var(--bs-success); }

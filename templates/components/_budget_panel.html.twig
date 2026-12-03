@@ -3,9 +3,10 @@
     mira. Diseño en claude/presupuestos.md §5.1.
 
     Una regla: si en lo que se mira cabe un periodo del presupuesto, barra de
-    dinero; si caben varios (las semanas de un mes cerrado, los meses del año),
-    tira de segmentos. Lo decide BudgetEvaluator (BudgetRow::summary). En el mes
-    en curso cada uno enseña su periodo de ahora: el semanal, esta semana.
+    dinero; si caben varios (las semanas que tocan el mes, los meses del año),
+    tira de segmentos, que cubre la vista entera. Lo decide BudgetEvaluator
+    (BudgetRow::hasStrip). En el mes en curso cada uno habla de su periodo de
+    ahora: el semanal, de esta semana, con la tira de las del mes.
 
     Gastos arriba e ingresos debajo, cada grupo con su separador y por
     urgencia (BudgetPanel::byType). Se ven 3 filas y el resto tras «Ver N más».
@@ -33,8 +34,8 @@
         {% else %}
             <span class="small text-body-secondary d-none d-md-inline">{{ hint.wide }}</span>
             <span class="small text-body-secondary d-md-none">{{ hint.narrow }}</span>
-            {# Leyenda de las tiras de la vista de año. #}
-            {% if panel.yearView and panel.rows|filter(r => r.summary)|length > 0 %}
+            {# Leyenda de las tiras, si hay alguna (año, semanales del mes). #}
+            {% if panel.rows|filter(r => r.hasStrip)|length > 0 %}
                 <span class="budget-legend small text-body-secondary d-none d-lg-inline-flex">
                     <span><span class="budget-strip__seg budget-strip__seg--met"></span>cumplido</span>
                     <span><span class="budget-strip__seg budget-strip__seg--failed"></span>no</span>
@@ -110,7 +111,7 @@
 
                 {# Barra de dinero (un periodo) o tira (varios). #}
                 <span class="budget-row__bar">
-                    {% if row.summary %}
+                    {% if row.hasStrip %}
                         {{ bm.strip(row, budget_labels.barLabel(row)) }}
                     {% else %}
                         {{ bm.bar(row.barPercent, tone, budget_labels.barLabel(row), row.limitMark) }}

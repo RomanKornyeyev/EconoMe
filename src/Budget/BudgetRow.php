@@ -6,23 +6,29 @@ use App\Entity\Budget;
 
 /**
  * Una fila del panel de presupuestos del dashboard: cómo va un presupuesto en lo
- * que se está mirando. Datos, no presentación: los textos los compone la
- * plantilla (components/_budget_panel.html.twig).
+ * que se está mirando. Datos, no presentación: los textos los compone
+ * BudgetLabels.
  *
- * Dos formas:
- *  - **un periodo** (`summary` false): límite, llevado, % transcurrido…;
+ * Tres formas:
+ *  - **un periodo** (`summary` false, sin `segments`): límite, llevado, %
+ *    transcurrido… En el panel, barra de dinero;
  *  - **resumen** de varios periodos (las semanas de un mes cerrado, o la vista
  *    de año): cuántos cerrados se cumplieron y cuáles no, y el estado de cada
- *    periodo (`segments`) para la tira del panel. La tira cubre toda la vista:
- *    los periodos fuera de la vigencia van como hueco (SEGMENT_NONE) y no
- *    cuentan en nada.
+ *    periodo (`segments`) para la tira del panel;
+ *  - **un periodo con su tira** (`summary` false, con `segments`): la fila
+ *    habla de un periodo (el semanal del mes en curso, esta semana; o el en
+ *    curso si aún no hay nada cerrado) y enseña la tira de la vista.
+ *
+ * La tira cubre toda la vista: los periodos fuera de la vigencia van como hueco
+ * (SEGMENT_NONE) y no cuentan en nada.
  *
  * `met` y `closed` se rellenan también en un periodo cerrado (1/1 o 0/1), para
- * que los totales de la vista de año salgan de sumar filas sin distinguir.
+ * que los totales de la vista de año salgan de sumar filas sin distinguir. En
+ * un periodo con su tira son los de ese periodo, no los de la tira.
  */
 final class BudgetRow
 {
-    /** Estados de un periodo en la tira de un resumen. */
+    /** Estados de un periodo en la tira. */
     public const SEGMENT_MET = 'met';
     public const SEGMENT_FAILED = 'failed';
     public const SEGMENT_OPEN = 'open';
@@ -32,9 +38,11 @@ final class BudgetRow
 
     /**
      * @param list<BudgetPeriod> $failed periodos cerrados que no se cumplieron (resumen)
-     * @param list<array{period: BudgetPeriod, state: string, spent: string, limit: string}> $segments
+     * @param list<array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome, fill: ?int}> $segments
      *        cada periodo de la vista, en orden, con su estado (SEGMENT_*); en
-     *        los huecos, spent y limit van a 0
+     *        los huecos, spent y limit van a 0. El en curso lleva además su
+     *        estado de ahora (outcome) y su relleno (fill, % hasta 100); el
+     *        resto, null
      */
     public function __construct(
         public readonly Budget $budget,
@@ -114,6 +122,12 @@ final class BudgetRow
     public function isOpen(): bool
     {
         return $this->elapsed !== null;
+    }
+
+    /** ¿Se pinta con tira (resumen, o un periodo con su tira) en vez de barra? */
+    public function hasStrip(): bool
+    {
+        return $this->segments !== [];
     }
 
     /** Un solo periodo: el que se mira. */

@@ -105,7 +105,9 @@ final class BudgetLabels
     {
         $budget = $row->budget;
         if ($row->summary) {
-            return ['strong' => (string) $row->met, 'rest' => 'de ' . $row->closed . ' ' . $budget->getFrequency()->unitPlural()];
+            $frequency = $budget->getFrequency();
+
+            return ['strong' => (string) $row->met, 'rest' => 'de ' . $row->closed . ' ' . ($row->closed === 1 ? $frequency->unit() : $frequency->unitPlural())];
         }
 
         $when = $row->isOpen() ? $budget->getFrequency()->current() : $row->period()->inLabel();
@@ -116,11 +118,22 @@ final class BudgetLabels
         ];
     }
 
-    /** Texto accesible de la barra o la tira: «105 % del límite», «3 de 4 cumplidos». */
+    /**
+     * Texto accesible de la barra o la tira: «105 % del límite», «3 de 4
+     * cumplidos». La tira de un periodo cuenta sus segmentos cerrados, si hay
+     * alguno; si no, lo del periodo.
+     */
     public function barLabel(BudgetRow $row): string
     {
         if ($row->summary) {
             return $row->met . ' de ' . $row->closed . ' cumplidos';
+        }
+
+        $states = array_column($row->segments, 'state');
+        $met = \count(array_keys($states, BudgetRow::SEGMENT_MET, true));
+        $closed = $met + \count(array_keys($states, BudgetRow::SEGMENT_FAILED, true));
+        if ($closed > 0) {
+            return $met . ' de ' . $closed . ' cumplidos';
         }
 
         return $row->percent() . ' % del ' . ($row->budget->isExpense() ? 'límite' : 'objetivo');
@@ -186,18 +199,22 @@ final class BudgetLabels
             ];
         }
 
+        // En el mes en curso, «van bien» se cuenta sobre los que ya han empezado:
+        // un semanal que empieza la semana que viene sale en el panel, pero aún
+        // no va ni bien ni mal. Si no ha empezado ninguno, como un mes futuro.
         $count = \count($panel->rows);
+        $started = $panel->startedCount();
 
-        return match ($panel->tense) {
-            'current' => [
-                'value' => $panel->goodCount() . ' de ' . $count,
+        return match (true) {
+            $panel->tense === 'current' && $started > 0 => [
+                'value' => $panel->goodCount() . ' de ' . $started,
                 'unit'  => 'van bien',
                 'note'  => $panel->atRisk() === []
                     ? 'Todo en orden'
                     : 'En riesgo: ' . implode(', ', array_map(fn (BudgetRow $row) => $row->budget->getName(), $panel->atRisk())),
                 'tone'  => $panel->atRisk() === [] ? 'success' : 'warning',
             ],
-            'past' => [
+            $panel->tense === 'past' => [
                 'value' => $panel->successCount() . ' de ' . \count($panel->evaluated()),
                 'unit'  => 'cumplidos',
                 'note'  => $panel->runningCount() > 0 ? $panel->runningCount() . ' aún en curso' : '',

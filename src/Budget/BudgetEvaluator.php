@@ -36,15 +36,11 @@ class BudgetEvaluator
     /**
      * El panel del dashboard para el mes (o el año, con month = 0) que se mira.
      *
-     * Qué periodo mira cada presupuesto (claude/presupuestos.md §5.1):
-     *  - vista de mes: el periodo que contiene el día 1 del mes (el mes, el
-     *    trimestre…). Los semanales, la semana en curso si es el mes actual, las
-     *    semanas que empiezan en el mes si ya pasó, o la primera si está por venir;
-     *  - vista de año: todos sus periodos del año (los semanales, los que empiezan
-     *    en él), resumidos en cumplidos sobre cerrados.
-     *
-     * Solo se evalúan los periodos de su vigencia, pero la tira de un resumen
-     * cubre todos los de la vista: los de fuera, como hueco.
+     * Cada presupuesto mira los periodos que tocan la vista (periodsInView;
+     * claude/presupuestos.md §5.1). Si es uno (el mes, el trimestre que lo
+     * contiene…), barra de dinero. Si son varios (las semanas del mes, los meses
+     * del año…), tira (strip()). Solo se evalúan los de su vigencia; la tira
+     * enseña también los de fuera, como hueco.
      *
      * @param list<Budget> $budgets
      */
@@ -61,7 +57,7 @@ class BudgetEvaluator
         $plans = [];
         foreach ($budgets as $budget) {
             $schedule = $budget->getSchedule();
-            $inView = $this->periodsInView($budget, $yearView, $viewFrom, $viewTo, $tense, $today);
+            $inView = self::periodsInView($budget->getFrequency(), $yearView, $viewFrom, $viewTo);
             $periods = array_values(array_filter($inView, fn (BudgetPeriod $period) => $schedule->covers($period)));
             if ($periods !== []) {
                 $plans[] = [$budget, $schedule, $periods, $inView];
@@ -73,9 +69,9 @@ class BudgetEvaluator
         $rows = [];
         foreach ($plans as [$budget, $schedule, $periods, $inView]) {
             $own = $entries[spl_object_id($budget)];
-            $rows[] = \count($periods) === 1
+            $rows[] = \count($inView) === 1
                 ? $this->single($budget, $schedule, $periods[0], $own, $today, $tense === 'past')
-                : $this->summary($budget, $schedule, $periods, $inView, $own, $today);
+                : $this->strip($budget, $schedule, $periods, $inView, $own, $today, !$yearView && $tense === 'current', $tense === 'past');
         }
 
         usort($rows, fn (BudgetRow $a, BudgetRow $b) => [$a->outcome->rank(), $a->budget->getName()] <=> [$b->outcome->rank(), $b->budget->getName()]);
@@ -200,29 +196,29 @@ class BudgetEvaluator
 
     // ── Interno ───────────────────────────────────────────────────────────
 
-    /** @return list<BudgetPeriod> */
-    private function periodsInView(Budget $budget, bool $yearView, \DateTimeImmutable $from, \DateTimeImmutable $to, string $tense, \DateTimeImmutable $today): array
+    /**
+     * Periodos que tocan lo que se mira, de la vigencia o no. En la vista de mes,
+     * uno (el mes, o el trimestre, semestre o año que lo contiene) salvo los
+     * semanales: las semanas que tocan el mes, así que la de un cambio de mes
+     * sale en los dos. En la de año, los semanales son los que **empiezan** en él:
+     * cada semana, en un solo año.
+     *
+     * @return list<BudgetPeriod>
+     */
+    private static function periodsInView(Frequency $frequency, bool $yearView, \DateTimeImmutable $from, \DateTimeImmutable $to): array
     {
-        $frequency = $budget->getFrequency();
-        $weekly = $frequency === Frequency::Weekly;
-
-        if ($yearView) {
-            return $weekly
-                ? BudgetPeriod::startingWithin($frequency, $from, $to)
-                : BudgetPeriod::overlapping($frequency, $from, $to);
-        }
-        if (!$weekly) {
-            return [BudgetPeriod::containing($frequency, $from)];
-        }
-
-        return match ($tense) {
-            'current' => [BudgetPeriod::containing($frequency, $today)],
-            'past'    => BudgetPeriod::startingWithin($frequency, $from, $to),
-            default   => \array_slice(BudgetPeriod::startingWithin($frequency, $from, $to), 0, 1),
-        };
+        return $yearView && $frequency === Frequency::Weekly
+            ? BudgetPeriod::startingWithin($frequency, $from, $to)
+            : BudgetPeriod::overlapping($frequency, $from, $to);
     }
 
-    private function single(Budget $budget, AmountSchedule $schedule, BudgetPeriod $period, array $entries, \DateTimeImmutable $today, bool $closedView): BudgetRow
+    /**
+     * Fila de un periodo: su barra de dinero o, con $segments, la tira de la
+     * vista (strip()).
+     *
+     * @param list<array<string, mixed>> $segments
+     */
+    private function single(Budget $budget, AmountSchedule $schedule, BudgetPeriod $period, array $entries, \DateTimeImmutable $today, bool $closedView, array $segments = []): BudgetRow
     {
         $limit = $schedule->amountAt($period) ?? '0.00';
         [$spent, $recurring] = $this->sum($entries, $period);
@@ -230,6 +226,7 @@ class BudgetEvaluator
         $common = [
             'budget' => $budget, 'from' => $period, 'to' => $period,
             'limit' => $limit, 'spent' => $spent, 'recurring' => $recurring, 'usualAmount' => $usual,
+            'segments' => $segments,
         ];
 
         if ($period->isFuture($today)) {
@@ -262,52 +259,64 @@ class BudgetEvaluator
         );
     }
 
-    /** @param list<BudgetPeriod> $periods */
     /**
+     * Fila con tira: varios periodos en la vista (las semanas que tocan el mes,
+     * los meses del año…). La tira cubre todos los de la vista, así que se lee
+     * como una línea de tiempo: los de fuera de la vigencia, como hueco, y el en
+     * curso, relleno con lo llevado.
+     *
+     * Lo que dice la fila (etiqueta, cifra y urgencia):
+     *  - por defecto, el resumen de los cerrados de la vigencia: «3 de 4
+     *    semanas»;
+     *  - en el mes en curso ($live), o si aún no hay nada cerrado que resumir, un
+     *    periodo: el primero sin cerrar de la vigencia (el en curso, o el primero
+     *    por venir) o, si ya terminó, el último. Así el semanal del mes en curso
+     *    sigue hablando de esta semana, y su urgencia es la de esta semana.
+     *    Desde un mes cerrado ($closedView), un periodo aún abierto es solo «en
+     *    curso», como en single().
+     *
      * @param list<BudgetPeriod> $periods los de la vigencia: los que se evalúan
      * @param list<BudgetPeriod> $inView  todos los de la vista, para la tira
      */
-    private function summary(Budget $budget, AmountSchedule $schedule, array $periods, array $inView, array $entries, \DateTimeImmutable $today): BudgetRow
+    private function strip(Budget $budget, AmountSchedule $schedule, array $periods, array $inView, array $entries, \DateTimeImmutable $today, bool $live, bool $closedView): BudgetRow
     {
-        $met = 0;
-        $failed = [];
-        $closed = array_values(array_filter($periods, fn (BudgetPeriod $p) => $p->isClosed($today)));
-
-        // Nada cerrado aún (empezó este mes o está por venir): se enseña su periodo
-        // en curso o, si no, el primero.
-        if ($closed === []) {
-            $open = array_values(array_filter($periods, fn (BudgetPeriod $p) => !$p->isFuture($today)));
-
-            return $this->single($budget, $schedule, $open[0] ?? $periods[0], $entries, $today, false);
-        }
-
-        // Cada periodo de la vista con su estado, para la tira: así cubre siempre
-        // el mes o el año entero, y lo que cae fuera de la vigencia va como
-        // hueco. Solo los cerrados de la vigencia cuentan en «X de Y»: el en
-        // curso y los futuros aún no se pueden juzgar.
+        // Solo los cerrados de la vigencia cuentan en «X de Y»: el en curso y los
+        // futuros aún no se pueden juzgar, y los huecos no existían.
         $segments = [];
+        $met = 0;
+        $closed = 0;
+        $failed = [];
         foreach ($inView as $period) {
             if (!$schedule->covers($period)) {
-                $segments[] = ['period' => $period, 'state' => BudgetRow::SEGMENT_NONE, 'spent' => '0.00', 'limit' => '0.00'];
+                $segments[] = self::segment($period, BudgetRow::SEGMENT_NONE);
                 continue;
             }
             $limit = $schedule->amountAt($period) ?? '0.00';
-            [$spent] = $this->sum($entries, $period);
+            [$spent, $recurring] = $this->sum($entries, $period);
             if ($period->isFuture($today)) {
-                $state = BudgetRow::SEGMENT_FUTURE;
+                $segments[] = self::segment($period, BudgetRow::SEGMENT_FUTURE, $spent, $limit);
             } elseif (!$period->isClosed($today)) {
-                $state = BudgetRow::SEGMENT_OPEN;
-            } elseif (self::isSuccess($budget, $spent, $limit)) {
-                $state = BudgetRow::SEGMENT_MET;
-                $met++;
+                $outcome = self::liveOutcome($budget, $spent, $recurring, $limit, $period->elapsedPercent($today));
+                $segments[] = self::segment($period, BudgetRow::SEGMENT_OPEN, $spent, $limit, $outcome);
             } else {
-                $state = BudgetRow::SEGMENT_FAILED;
-                $failed[] = $period;
+                $closed++;
+                if (self::isSuccess($budget, $spent, $limit)) {
+                    $met++;
+                    $segments[] = self::segment($period, BudgetRow::SEGMENT_MET, $spent, $limit);
+                } else {
+                    $failed[] = $period;
+                    $segments[] = self::segment($period, BudgetRow::SEGMENT_FAILED, $spent, $limit);
+                }
             }
-            $segments[] = ['period' => $period, 'state' => $state, 'spent' => $spent, 'limit' => $limit];
         }
 
-        $ratio = $met / \count($closed);
+        if ($live || $closed === 0) {
+            $unclosed = array_values(array_filter($periods, fn (BudgetPeriod $p) => !$p->isClosed($today)));
+
+            return $this->single($budget, $schedule, $unclosed[0] ?? $periods[\count($periods) - 1], $entries, $today, $closedView, $segments);
+        }
+
+        $ratio = $met / $closed;
         $outcome = match (true) {
             $ratio >= 1   => BudgetOutcome::AllMet,
             $ratio >= 0.8 => BudgetOutcome::MostlyMet,
@@ -322,10 +331,26 @@ class BudgetEvaluator
             to: $periods[\count($periods) - 1],
             summary: true,
             met: $met,
-            closed: \count($closed),
+            closed: $closed,
             failed: $failed,
             segments: $segments,
         );
+    }
+
+    /**
+     * Un segmento de la tira. El en curso lleva su estado de ahora ($outcome)
+     * y cuánto rellenarlo (fill: lo llevado sobre el límite, hasta 100).
+     *
+     * @return array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome, fill: ?int}
+     */
+    private static function segment(BudgetPeriod $period, string $state, string $spent = '0.00', string $limit = '0.00', ?BudgetOutcome $outcome = null): array
+    {
+        $fill = null;
+        if ($outcome !== null) {
+            $fill = bccomp($limit, '0', 2) > 0 ? min(100, (int) round((float) $spent / (float) $limit * 100)) : 0;
+        }
+
+        return ['period' => $period, 'state' => $state, 'spent' => $spent, 'limit' => $limit, 'outcome' => $outcome, 'fill' => $fill];
     }
 
     /**

@@ -55,6 +55,15 @@ final class BudgetPanel
         return false;
     }
 
+    /**
+     * Filas que ya han empezado (todas menos «Por empezar»): el 6 de «4 de 6
+     * van bien». En el mes en curso, un semanal puede empezar la semana que viene.
+     */
+    public function startedCount(): int
+    {
+        return \count(array_filter($this->rows, fn (BudgetRow $row) => $row->outcome !== BudgetOutcome::Pending));
+    }
+
     /** Filas que van bien: el «4 de 6 van bien» del periodo en curso. */
     public function goodCount(): int
     {

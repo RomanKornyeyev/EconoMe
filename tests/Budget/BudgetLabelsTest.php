@@ -69,6 +69,12 @@ class BudgetLabelsTest extends TestCase
         return new BudgetRow(budget: $budget, outcome: $outcome, from: $period, to: $period, summary: true, met: $met, closed: $closed, failed: $failed);
     }
 
+    /** Segmento semanal de una tira, sin importes: para los que solo miran el estado. */
+    private static function segment(string $week, string $state): array
+    {
+        return ['period' => self::period($week, Frequency::Weekly), 'state' => $state, 'spent' => '0.00', 'limit' => '0.00', 'outcome' => null, 'fill' => null];
+    }
+
     private static function panel(string $tense, bool $yearView, string $label, array $rows, int $budgetCount = 3, string $today = '2026-11-11'): BudgetPanel
     {
         return new BudgetPanel($tense, $yearView, $label, $rows, $budgetCount, new \DateTimeImmutable($today));
@@ -213,6 +219,14 @@ class BudgetLabelsTest extends TestCase
 
         $strip = $this->summary($this->budget(frequency: Frequency::Weekly), BudgetOutcome::PartlyMet, 3, 4);
         $this->assertSame(['strong' => '3', 'rest' => 'de 4 semanas'], $this->labels->amount($strip));
+        $this->assertSame(['strong' => '1', 'rest' => 'de 1 mes'], $this->labels->amount($this->summary($this->budget(), BudgetOutcome::AllMet, 1, 1)), 'en singular');
+
+        // Un periodo con su tira: la cifra es la del periodo, como sin tira.
+        $withStrip = $this->row($this->budget(frequency: Frequency::Weekly), BudgetOutcome::Near, [
+            'period' => self::period('2026-11-09', Frequency::Weekly), 'spent' => '19.09', 'limit' => '20.00', 'elapsed' => 43,
+            'segments' => [self::segment('2026-11-02', 'met'), self::segment('2026-11-09', 'open')],
+        ]);
+        $this->assertSame(['strong' => '19,09', 'rest' => '/ 20 € esta semana'], $this->labels->amount($withStrip));
     }
 
     public function testTextoAccesibleDeLaBarra(): void
@@ -220,6 +234,16 @@ class BudgetLabelsTest extends TestCase
         $this->assertSame('105 % del límite', $this->labels->barLabel($this->row($this->budget(), BudgetOutcome::Over, ['spent' => '526.00', 'elapsed' => 37])));
         $this->assertSame('19 % del objetivo', $this->labels->barLabel($this->row($this->budget(Budget::TYPE_INCOME), BudgetOutcome::GoalPending, ['spent' => '325.00', 'limit' => '1700.00', 'elapsed' => 37])));
         $this->assertSame('3 de 4 cumplidos', $this->labels->barLabel($this->summary($this->budget(), BudgetOutcome::PartlyMet, 3, 4)));
+
+        // Un periodo con su tira: cuenta los segmentos cerrados; sin ninguno, lo del periodo.
+        $weekly = $this->budget(frequency: Frequency::Weekly);
+        $args = ['period' => self::period('2026-11-09', Frequency::Weekly), 'spent' => '30.00', 'limit' => '40.00', 'elapsed' => 43];
+        $this->assertSame('1 de 2 cumplidos', $this->labels->barLabel($this->row($weekly, BudgetOutcome::Fast, $args + ['segments' => [
+            self::segment('2026-10-26', 'failed'), self::segment('2026-11-02', 'met'), self::segment('2026-11-09', 'open'), self::segment('2026-11-16', 'future'),
+        ]])));
+        $this->assertSame('75 % del límite', $this->labels->barLabel($this->row($weekly, BudgetOutcome::Fast, $args + ['segments' => [
+            self::segment('2026-11-02', 'none'), self::segment('2026-11-09', 'open'),
+        ]])));
     }
 
     public function testTooltipDeLosSegmentos(): void
@@ -292,6 +316,14 @@ class BudgetLabelsTest extends TestCase
             $this->labels->kpi(self::panel('current', false, 'noviembre 2026', $risky)));
         $this->assertSame(['value' => '1 de 1', 'unit' => 'van bien', 'note' => 'Todo en orden', 'tone' => 'success'],
             $this->labels->kpi(self::panel('current', false, 'noviembre 2026', [$named('Ocio', BudgetOutcome::OnTrack)])));
+
+        // Un semanal que empieza la semana que viene sale en el mes en curso, pero
+        // no cuenta en «van bien»; si no ha empezado ninguno, como un mes futuro.
+        $upcoming = $named('Restaurantes', BudgetOutcome::Pending);
+        $this->assertSame(['value' => '1 de 1', 'unit' => 'van bien', 'note' => 'Todo en orden', 'tone' => 'success'],
+            $this->labels->kpi(self::panel('current', false, 'noviembre 2026', [$named('Ocio', BudgetOutcome::OnTrack), $upcoming])));
+        $this->assertSame(['value' => '1', 'unit' => 'activo', 'note' => 'Aún no ha empezado', 'tone' => 'secondary'],
+            $this->labels->kpi(self::panel('current', false, 'noviembre 2026', [$upcoming])));
 
         $past = [$this->row($budget, BudgetOutcome::Met, ['closed' => 1, 'met' => 1]), $this->row($budget, BudgetOutcome::Exceeded, ['closed' => 1]), $this->row($budget, BudgetOutcome::Running)];
         $this->assertSame(['value' => '1 de 2', 'unit' => 'cumplidos', 'note' => '1 aún en curso', 'tone' => 'secondary'],
