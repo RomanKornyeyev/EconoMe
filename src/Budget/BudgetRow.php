@@ -38,11 +38,11 @@ final class BudgetRow
 
     /**
      * @param list<BudgetPeriod> $failed periodos cerrados que no se cumplieron (resumen)
-     * @param list<array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome, fill: ?int}> $segments
+     * @param list<array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome, fill: ?int, mark: ?float}> $segments
      *        cada periodo de la vista, en orden, con su estado (SEGMENT_*); en
      *        los huecos, spent y limit van a 0. El en curso lleva además su
-     *        estado de ahora (outcome) y su relleno (fill, % hasta 100); el
-     *        resto, null
+     *        estado de ahora (outcome), su relleno (fill, % hasta 100) y dónde va
+     *        la línea del límite (mark, como limitMark()); el resto, null
      */
     public function __construct(
         public readonly Budget $budget,
@@ -73,11 +73,18 @@ final class BudgetRow
         if ($this->summary) {
             return $this->closed > 0 ? (int) round($this->met / $this->closed * 100) : 0;
         }
-        if ($this->limit === null || bccomp($this->limit, '0', 2) <= 0) {
+
+        return self::percentOf($this->spent, $this->limit);
+    }
+
+    /** Llevado sobre el límite, en %: la barra y el segmento en curso de la tira. */
+    public static function percentOf(string $spent, ?string $limit): int
+    {
+        if ($limit === null || bccomp($limit, '0', 2) <= 0) {
             return 0;
         }
 
-        return (int) round((float) $this->spent / (float) $this->limit * 100);
+        return (int) round((float) $spent / (float) $limit * 100);
     }
 
     /** Ancho de la barra: el % sin pasar de 100. */
@@ -93,14 +100,20 @@ final class BudgetRow
      */
     public function limitMark(): ?float
     {
-        if ($this->summary || $this->limit === null || bccomp($this->limit, '0', 2) <= 0) {
+        return $this->summary ? null : self::markOf($this->spent, $this->limit);
+    }
+
+    /** limitMark() para un llevado y un límite: la barra y el segmento en curso de la tira. */
+    public static function markOf(string $spent, ?string $limit): ?float
+    {
+        if ($limit === null || bccomp($limit, '0', 2) <= 0) {
             return null;
         }
-        if (bccomp($this->spent, $this->limit, 2) <= 0) {
+        if (bccomp($spent, $limit, 2) <= 0) {
             return 100.0;
         }
 
-        return round((float) $this->limit / (float) $this->spent * 100, 1);
+        return round((float) $limit / (float) $spent * 100, 1);
     }
 
     /** Límite menos llevado (negativo si se ha pasado). */

@@ -43,9 +43,12 @@
 
 {# Tira de segmentos (BudgetRow::segments): un periodo por segmento, verde si
    se cumplió, rojo si no, rayado el en curso, gris los que faltan y hueco (solo
-   contorno) lo que cae fuera de la vigencia. El en curso se rellena con lo
-   llevado, en el color de su estado, y el resto sigue rayado; en una tira densa
-   (las ~52 semanas del año), solo rayado: a unos 9 px el relleno no se lee.
+   contorno) lo que cae fuera de la vigencia.
+   El en curso es una barra de dinero en pequeño, con la misma regla que bar():
+   relleno con lo llevado en el color de su estado y la línea del límite al
+   final (el resto sigue rayado); si se ha pasado, la línea dentro y el exceso
+   rayado en su color. En una tira densa (las ~52 semanas del año), solo
+   rayado: a unos 9 px no se lee.
    Cada segmento con su tooltip de Bootstrap (lo inicia js/tooltips.js), que
    escribe BudgetLabels::segmentTip(): «Octubre 2026: 1.690 / 1.600 €, +90 €». #}
 {% macro strip(row, label = '') %}
@@ -53,8 +56,19 @@
     <span class="budget-strip{{ dense ? ' budget-strip--dense' }}" role="img" aria-label="{{ label }}">
         {%- for segment in row.segments -%}
             <span class="budget-strip__seg budget-strip__seg--{{ segment.state }}" data-bs-toggle="tooltip" data-bs-title="{{ budget_labels.segmentTip(row, segment) }}">
-                {%- if segment.outcome is not null and not dense and segment.fill > 0 -%}
-                    <span class="budget-strip__fill bg-{{ segment.outcome.tone }}" style="width: {{ segment.fill }}%"></span>
+                {%- if segment.outcome is not null and not dense -%}
+                    {%- set tone = segment.outcome.tone -%}
+                    <span class="budget-strip__track">
+                        {%- if segment.mark is null or segment.mark >= 100 -%}
+                            {%- if segment.fill > 0 %}<span class="bg-{{ tone }}" style="width: {{ segment.fill }}%"></span>{% endif -%}
+                        {%- else -%}
+                            <span class="bg-{{ tone }}" style="width: {{ segment.mark }}%"></span>
+                            <span class="budget-stripes budget-stripes--{{ tone }}" style="width: {{ 100 - segment.mark }}%"></span>
+                        {%- endif -%}
+                    </span>
+                    {%- if segment.mark is not null -%}
+                        <span class="budget-strip__limit" style="left: {{ segment.mark }}%"></span>
+                    {%- endif -%}
                 {%- endif -%}
             </span>
         {%- endfor -%}

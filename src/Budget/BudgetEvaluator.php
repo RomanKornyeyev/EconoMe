@@ -338,19 +338,26 @@ class BudgetEvaluator
     }
 
     /**
-     * Un segmento de la tira. El en curso lleva su estado de ahora ($outcome)
-     * y cuánto rellenarlo (fill: lo llevado sobre el límite, hasta 100).
+     * Un segmento de la tira. El en curso se pinta como una barra de dinero en
+     * pequeño: lleva su estado de ahora ($outcome), cuánto rellenarlo (fill: lo
+     * llevado sobre el límite, hasta 100) y dónde va la línea del límite (mark:
+     * al final si no se ha pasado; dentro si se ha pasado, como en la barra).
      *
-     * @return array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome, fill: ?int}
+     * @return array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome, fill: ?int, mark: ?float}
      */
     private static function segment(BudgetPeriod $period, string $state, string $spent = '0.00', string $limit = '0.00', ?BudgetOutcome $outcome = null): array
     {
-        $fill = null;
-        if ($outcome !== null) {
-            $fill = bccomp($limit, '0', 2) > 0 ? min(100, (int) round((float) $spent / (float) $limit * 100)) : 0;
-        }
+        $live = $outcome !== null;
 
-        return ['period' => $period, 'state' => $state, 'spent' => $spent, 'limit' => $limit, 'outcome' => $outcome, 'fill' => $fill];
+        return [
+            'period'  => $period,
+            'state'   => $state,
+            'spent'   => $spent,
+            'limit'   => $limit,
+            'outcome' => $outcome,
+            'fill'    => $live ? min(100, BudgetRow::percentOf($spent, $limit)) : null,
+            'mark'    => $live ? BudgetRow::markOf($spent, $limit) : null,
+        ];
     }
 
     /**

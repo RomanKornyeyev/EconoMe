@@ -122,6 +122,7 @@ class BudgetEvaluatorTest extends TestCase
         $this->assertSame(86.0, $ocio->limitMark(), 'pasado: el límite (40) queda dentro de la barra de lo llevado (46,50)');
         $this->assertSame(['met', 'met', 'open', 'future', 'future', 'future'], array_column($ocio->segments, 'state'), 'con la tira de las semanas que tocan noviembre');
         $this->assertSame([BudgetOutcome::Over, 100], [$ocio->segments[2]['outcome'], $ocio->segments[2]['fill']], 'pasado: relleno hasta el final');
+        $this->assertSame(86.0, $ocio->segments[2]['mark'], 'pasado: la línea del límite, dentro del segmento, como en la barra');
         $this->assertFalse(self::byName($panel->rows, 'Alimentación')->hasStrip(), 'un mensual en su mes: barra');
 
         $this->assertSame(BudgetOutcome::Near, $panel->rows[1]->outcome);
@@ -337,8 +338,8 @@ class BudgetEvaluatorTest extends TestCase
         $this->assertSame([0, 0], [$row->met, $row->closed], 'los de esta semana, no los de la tira');
 
         $this->assertSame(['failed', 'met', 'open', 'future', 'future', 'future'], array_column($row->segments, 'state'));
-        $this->assertSame([BudgetOutcome::Fast, 75], [$row->segments[2]['outcome'], $row->segments[2]['fill']], 'el en curso, relleno');
-        $this->assertSame([null, null], [$row->segments[1]['outcome'], $row->segments[1]['fill']], 'los demás, sin relleno');
+        $this->assertSame([BudgetOutcome::Fast, 75, 100.0], [$row->segments[2]['outcome'], $row->segments[2]['fill'], $row->segments[2]['mark']], 'el en curso, relleno y con la línea al final');
+        $this->assertSame([null, null, null], [$row->segments[1]['outcome'], $row->segments[1]['fill'], $row->segments[1]['mark']], 'los demás, sin relleno ni línea');
     }
 
     /** Mes en curso: un semanal que aún no ha empezado o que ya terminó también sale, con su tira. */

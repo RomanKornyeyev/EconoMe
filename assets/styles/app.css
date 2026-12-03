@@ -616,7 +616,8 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
 
 /* Barra de progreso de un presupuesto: la de Bootstrap, más fina. Una línea que
    sobresale marca el límite: al final de la barra o, si se ha superado, dentro.
-   Va con el color de énfasis del tema para verse en claro y en oscuro. */
+   Va con el color de énfasis del tema para verse en claro y en oscuro. La
+   misma línea marca el límite del segmento en curso de una tira. */
 .budget-bar {
     position: relative;
     display: block;
@@ -626,7 +627,8 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     height: .5rem;
 }
 
-.budget-bar__limit {
+.budget-bar__limit,
+.budget-strip__limit {
     position: absolute;
     top: -.25rem;
     bottom: -.25rem;
@@ -637,14 +639,19 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
 }
 
 /* Rayado: el exceso de una barra superada (rojo en un gasto, verde en una meta)
-   y el periodo en curso de una tira. Deja ver el fondo de la pista entre rayas. */
+   y el periodo en curso de una tira. Entre rayas, transparente: el en curso
+   deja ver su fondo gris; el exceso lleva el suyo (abajo). */
 .budget-stripes,
 .budget-strip__seg--open {
     background-image: repeating-linear-gradient(-45deg, var(--budget-stripe) 0 .25rem, transparent .25rem .45rem);
 }
 
-.progress-bar.budget-stripes {
-    background-color: transparent;
+/* El exceso, sin gris: las rayas de su color sobre ese mismo color oscurecido,
+   para que se lea entero como «te has pasado» (o «de más», en una meta). En la
+   barra y en el segmento en curso de una tira. */
+.progress-bar.budget-stripes,
+.budget-strip__track > .budget-stripes {
+    background-color: color-mix(in srgb, var(--budget-stripe) 55%, #000);
 }
 
 .budget-stripes--danger    { --budget-stripe: var(--bs-danger); }
@@ -665,23 +672,37 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
 }
 
 .budget-strip__seg {
-    display: flex;
+    position: relative;
     flex: 1 1 0;
     min-width: 1px;
-    overflow: hidden;
     border-radius: 2px;
     background-color: var(--bs-secondary-bg);
 }
 
-/* Relleno del segmento en curso: lo llevado, con el color de su estado. Tapa
-   el rayado hasta donde llega; el resto sigue rayado («en curso»). */
-.budget-strip__fill {
+/* El segmento en curso, como una barra de dinero en pequeño (bm.strip). La
+   pista recorta el relleno a la forma del segmento; la línea del límite va
+   fuera de ella para poder sobresalir, como en la barra. Lo que no llega a
+   rellenar deja ver el rayado del segmento; el exceso de uno pasado, como en la
+   barra (.budget-stripes). */
+.budget-strip__track {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+.budget-strip__track > span {
     flex: none;
 }
 
 .budget-strip__seg--met    { background-color: var(--bs-success); }
 .budget-strip__seg--failed { background-color: var(--bs-danger); }
-.budget-strip__seg--open   { --budget-stripe: var(--bs-secondary-color); }
+
+/* El rayado del en curso es fondo, no aviso: tenue (el color de énfasis del
+   tema al 30 %, en claro y en oscuro), para no competir con el rojo y el verde.
+   Antes, el gris de texto secundario (al 75 %): demasiado vivo. */
+.budget-strip__seg--open   { --budget-stripe: rgba(var(--bs-emphasis-color-rgb), .3); }
 
 /* Sin presupuesto (fuera de su vigencia): hueco, solo el contorno, para no
    confundirlo con el gris lleno de «por venir». */

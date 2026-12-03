@@ -72,7 +72,7 @@ class BudgetLabelsTest extends TestCase
     /** Segmento semanal de una tira, sin importes: para los que solo miran el estado. */
     private static function segment(string $week, string $state): array
     {
-        return ['period' => self::period($week, Frequency::Weekly), 'state' => $state, 'spent' => '0.00', 'limit' => '0.00', 'outcome' => null, 'fill' => null];
+        return ['period' => self::period($week, Frequency::Weekly), 'state' => $state, 'spent' => '0.00', 'limit' => '0.00', 'outcome' => null, 'fill' => null, 'mark' => null];
     }
 
     private static function panel(string $tense, bool $yearView, string $label, array $rows, int $budgetCount = 3, string $today = '2026-11-11'): BudgetPanel
