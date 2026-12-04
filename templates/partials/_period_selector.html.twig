@@ -1,0 +1,136 @@
+{#
+    Selector de período: mes y año en un único desplegable, con «Año completo».
+    Lo comparten el dashboard y la página de presupuestos.
+
+    Va dentro de una cabecera .dash-header (general.css): de ella saca el
+    reparto en móvil y los objetivos táctiles de 44 px. Los enlaces son la query
+    actual con year y month cambiados y la página a 1, así que conservan la
+    cuenta y los filtros de la vista.
+
+    Variables:
+    - year, month:      período elegido (month 0 = año completo)
+    - availableYears:   años que ofrece la lista (y entre los que saltan las
+                        flechas del menú)
+    - availableMonths:  meses del año con datos; los demás salen atenuados
+    - emptyMonthTitle:  aviso de un mes sin datos (por defecto, «Sin movimientos»)
+    - yearsId:          id de la lista de años (por defecto, dashPeriodYears)
+#}
+{% set q = app.request.query.all %}
+{% set monthNames  = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'] %}
+{% set monthShort  = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'] %}
+{% set emptyMonthTitle = emptyMonthTitle ?? 'Sin movimientos' %}
+{% set yearsId = yearsId ?? 'dashPeriodYears' %}
+
+{# Las flechas mueven el período completo: de mes en mes, o de año en año
+   cuando se está viendo el año entero. Ahora mismo están comentadas junto al
+   desplegable del período; las URL se siguen calculando para cuando vuelvan. #}
+{% if month == 0 %}
+    {% set prevUrl = '?' ~ q|merge({'year': year - 1, 'month': 0, 'page': 1})|url_encode %}
+    {% set nextUrl = '?' ~ q|merge({'year': year + 1, 'month': 0, 'page': 1})|url_encode %}
+{% else %}
+    {% if month == 1 %}{% set prevYear = year - 1 %}{% set prevMonth = 12 %}
+    {% else %}{% set prevYear = year %}{% set prevMonth = month - 1 %}{% endif %}
+    {% if month == 12 %}{% set nextYear = year + 1 %}{% set nextMonth = 1 %}
+    {% else %}{% set nextYear = year %}{% set nextMonth = month + 1 %}{% endif %}
+    {% set prevUrl = '?' ~ q|merge({'year': prevYear, 'month': prevMonth, 'page': 1})|url_encode %}
+    {% set nextUrl = '?' ~ q|merge({'year': nextYear, 'month': nextMonth, 'page': 1})|url_encode %}
+{% endif %}
+
+<div class="dash-header__period btn-group flex-shrink-0" role="group">
+    {# Desactivada: el período se cambia desde el desplegable.
+    <a href="{{ prevUrl }}" class="btn btn-sm btn-outline-primary dash-header__arrow" aria-label="Período anterior">
+        <i class="fa-solid fa-chevron-left fa-sm"></i>
+    </a>
+    #}
+
+    <div class="btn-group" role="group">
+        {# auto-close outside: abrir la lista de años es un clic dentro
+           del menú, y con el cierre por defecto se llevaría el menú
+           entero por delante. #}
+        <button type="button" class="btn btn-sm btn-outline-primary dropdown-toggle"
+                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+            {% if month == 0 %}
+                Año {{ year }}
+            {% else %}
+                {{ monthNames[month - 1] }} {{ year }}
+            {% endif %}
+        </button>
+
+        {# Años con datos, de menor a mayor. Las flechas del menú saltan
+           entre ellos —los mismos que ofrece la lista— y se apagan en
+           los extremos. Cambiar de año conserva el mes. #}
+        {% set yearsAsc = availableYears|sort %}
+        {% set prevAvailableYear = null %}
+        {% set nextAvailableYear = null %}
+        {% for y in yearsAsc %}
+            {% if y < year %}{% set prevAvailableYear = y %}{% endif %}
+            {% if y > year and nextAvailableYear is null %}{% set nextAvailableYear = y %}{% endif %}
+        {% endfor %}
+
+        <div class="dropdown-menu dash-period-menu p-2">
+            <div class="d-flex align-items-center justify-content-between">
+                {% if prevAvailableYear %}
+                    <a class="btn btn-sm dash-period-menu__nav"
+                       href="?{{ q|merge({'year': prevAvailableYear, 'page': 1})|url_encode }}"
+                       aria-label="Año anterior">
+                        <i class="fa-solid fa-chevron-left fa-sm"></i>
+                    </a>
+                {% else %}
+                    <span class="btn btn-sm dash-period-menu__nav disabled" aria-hidden="true">
+                        <i class="fa-solid fa-chevron-left fa-sm"></i>
+                    </span>
+                {% endif %}
+
+                <div class="position-relative">
+                    <button type="button" class="btn dash-period-menu__year"
+                            data-bs-toggle="collapse" data-bs-target="#{{ yearsId }}"
+                            aria-expanded="false" aria-controls="{{ yearsId }}">
+                        {{ year }}<i class="fa-solid fa-caret-down ms-2"></i>
+                    </button>
+                    <div class="collapse dash-period-menu__years" id="{{ yearsId }}">
+                        {% for y in yearsAsc %}
+                            <a class="{{ y == year ? 'active' : '' }}"
+                               href="?{{ q|merge({'year': y, 'page': 1})|url_encode }}">{{ y }}</a>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                {% if nextAvailableYear %}
+                    <a class="btn btn-sm dash-period-menu__nav"
+                       href="?{{ q|merge({'year': nextAvailableYear, 'page': 1})|url_encode }}"
+                       aria-label="Año siguiente">
+                        <i class="fa-solid fa-chevron-right fa-sm"></i>
+                    </a>
+                {% else %}
+                    <span class="btn btn-sm dash-period-menu__nav disabled" aria-hidden="true">
+                        <i class="fa-solid fa-chevron-right fa-sm"></i>
+                    </span>
+                {% endif %}
+            </div>
+
+            <hr class="dropdown-divider">
+
+            <div class="dash-period-menu__months">
+                {% for m in 1..12 %}
+                    {% set hasData = m in availableMonths %}
+                    <a class="dash-period-menu__month{{ m == month ? ' active' : '' }}{{ hasData ? '' : ' is-empty' }}"
+                       href="?{{ q|merge({'month': m, 'page': 1})|url_encode }}"
+                       {% if not hasData %}title="{{ emptyMonthTitle }}"{% endif %}>
+                        {{ monthShort[m - 1] }}
+                    </a>
+                {% endfor %}
+            </div>
+
+            <hr class="dropdown-divider">
+
+            <a class="btn btn-sm w-100 dash-period-menu__all{{ month == 0 ? ' active' : '' }}"
+               href="?{{ q|merge({'month': 0, 'page': 1})|url_encode }}">Año completo</a>
+        </div>
+    </div>
+
+    {# Desactivada: el período se cambia desde el desplegable.
+    <a href="{{ nextUrl }}" class="btn btn-sm btn-outline-primary dash-header__arrow" aria-label="Período siguiente">
+        <i class="fa-solid fa-chevron-right fa-sm"></i>
+    </a>
+    #}
+</div>

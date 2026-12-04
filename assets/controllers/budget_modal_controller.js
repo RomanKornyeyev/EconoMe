@@ -7,12 +7,15 @@ const SPINNER = '<div class="modal-body p-5 text-center"><span class="spinner-bo
 const PREVIEW_DELAY = 250;
 
 /**
- * Modal de la página de presupuestos: alta y cambio de importe.
+ * Modal de la página de presupuestos: detalle, alta y cambio de importe.
  *
  * Un único #budgetModal cuyo contenido entero (cabecera incluida) pinta el
- * servidor: GET con XHR a budget_new o budget_edit, que responden JSON {ok, body}
- * (ver BudgetController::modalResponse()). Mismo esquema que category-modal:
+ * servidor: GET con XHR a budget_show, budget_new o budget_edit, que responden
+ * JSON {ok, body} (ver BudgetController::modalResponse()). Mismo esquema que
+ * category-modal:
  *   data-action="budget-modal#open" data-budget-modal-url-param="…"
+ * Una fila de la tabla abre su detalle con openRow, que ignora los clics en sus
+ * botones y formularios (como tx-summary#open en movimientos).
  *
  * Al guardar no se pinta nada: el servidor deja el flash y se recarga la página.
  * Un 422 devuelve el formulario con sus errores.
@@ -62,6 +65,12 @@ export default class extends Controller {
     } catch {
       if (seq === this.#seq) this.#error('No se pudo cargar el formulario.');
     }
+  }
+
+  /** Clic en una fila de la tabla: su detalle, salvo si el clic era en uno de sus controles. */
+  openRow(event) {
+    if (event.target.closest('a, button, input, select, label, form')) return;
+    this.open({ params: event.params });
   }
 
   /** Envío del formulario del modal (alta o cambio de importe). */

@@ -2,43 +2,69 @@
 
 {% block title %}Presupuestos{% endblock %}
 
+{#
+    Página «Presupuestos». Diseño en claude/presupuestos.md §5.2.
+
+    Una tabla que se comporta como el panel del dashboard: en el periodo elegido
+    (por defecto, el año en curso entero) cada presupuesto con su barra o su
+    tira, en gastos e ingresos, por urgencia. Encima, los filtros; debajo, la
+    paginación de siempre. Desde lg, tabla con acciones por fila; por debajo,
+    lista, y las acciones en el detalle.
+
+    Detalle, alta y cambio de importe abren #budgetModal (budget_modal_controller.js):
+    no hay vistas de página completa.
+#}
 {% block content %}
 {% if not hasAccounts %}
     {% include 'partials/_no_account.html.twig' with {message: 'Crea tu primera cuenta para empezar a usar presupuestos.'} %}
 {% else %}
 {% import 'budget/_macros.html.twig' as bm %}
 
-{# Un lector solo consulta: sin altas, cambios ni finalizar. #}
+{# Un lector solo consulta: sin altas, cambios, finalizar ni eliminar. #}
 {% set canEdit  = is_granted('ACCOUNT_EDIT', currentAccount) %}
 {% set currency = currentAccount.currency %}
 {% set newUrl   = path('budget_new', {account: currentAccount.id}) %}
+{% set hint     = budget_labels.panelHint(panel) %}
 
-{# Alta y edición abren #budgetModal (budget_modal_controller.js). No hay vista
-   de página completa: el formulario solo vive en el modal. pb-5 en móvil: el FAB
-   flota sobre el final de la página. #}
-<div class="pb-5 pb-md-0" data-controller="budget-modal">
+{# pb-5 por debajo de lg: el FAB flota sobre el final de la página. #}
+<div class="pb-5 pb-lg-0" data-controller="budget-modal">
 
-{# Cabecera: mismo reparto que en categorías (order-* y .tx-header__account). #}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <h1 class="mb-0 h2 me-1">Presupuestos</h1>
+{# Cabecera: la del dashboard (.dash-header, general.css), con cuenta y periodo
+   en la misma fila; en móvil, bajo el título. #}
+<div class="dash-header d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h1 class="h2 mb-0 me-1">Presupuestos</h1>
 
-    <div class="order-1 order-md-2 ms-auto d-flex align-items-center gap-2">
+    {# Por debajo de lg este botón lo sustituye el FAB. #}
+    <div class="order-1 order-lg-4 ms-auto d-flex align-items-center gap-2">
         {% if canEdit %}
-            <button type="button" class="btn btn-primary btn-sm d-none d-md-inline-flex align-items-center"
+            <button type="button" class="btn btn-primary btn-sm d-none d-lg-inline-flex align-items-center"
                     data-action="budget-modal#open" data-budget-modal-url-param="{{ newUrl }}">
                 <i class="fa-solid fa-plus me-1"></i>Nuevo presupuesto
             </button>
         {% endif %}
     </div>
 
-    <div class="tx-header__account order-2 order-md-1">
-        {% include 'partials/_account_selector.html.twig' with {
-            accounts: accounts,
-            current: currentAccount,
-            route: 'budget_index',
-            withCreateItem: false,
-            labelPrefix: 'Cuenta ',
-            groupClass: 'w-100',
+    <div class="dash-header__controls order-2 d-flex align-items-center gap-2">
+        <div class="dash-header__account flex-grow-1 flex-lg-grow-0">
+            {# La categoría es de cada cuenta: al cambiar de cuenta se suelta. #}
+            {% include 'partials/_account_selector.html.twig' with {
+                accounts: accounts,
+                current: currentAccount,
+                menuEnd: true,
+                groupClass: 'w-100',
+                labelPrefix: 'Cuenta ',
+                withCreateItem: false,
+                resetParams: {page: 1, category: ''},
+            } only %}
+        </div>
+
+        {% include 'partials/_period_selector.html.twig' with {
+            year: year,
+            month: month,
+            availableYears: availableYears,
+            availableMonths: availableMonths,
+            emptyMonthTitle: 'Sin presupuestos',
+            yearsId: 'budgetPeriodYears',
         } only %}
     </div>
 </div>
@@ -47,10 +73,10 @@
     Límites de gasto y metas de ingreso de esta cuenta. Los ven todos sus miembros; solo quien puede editar la cuenta puede cambiarlos.
 </p>
 
-{% if budgets is empty %}
+{% if not hasBudgets %}
     <div class="text-center py-5">
         <i class="fa-solid fa-bullseye fa-3x text-muted mb-3"></i>
-        <h5 class="text-muted">{{ finished is empty ? 'Esta cuenta aún no tiene presupuestos' : 'No hay presupuestos activos' }}</h5>
+        <h5 class="text-muted">Esta cuenta aún no tiene presupuestos</h5>
         <p class="text-body-secondary small mb-0">Pon un límite a lo que gastas (500 € al mes en Alimentación) o una meta a lo que ingresas.</p>
         {% if canEdit %}
             <button type="button" class="btn btn-primary mt-3"
@@ -61,132 +87,224 @@
     </div>
 {% else %}
 
-    {# ── Móvil (< md): lista; tocar una fila abre el cambio de importe ──── #}
-    <div class="d-md-none list-group shadow-sm">
-        {% for budget in budgets %}
-            {% set row = progress[budget.id] %}
-            {% set next = bm.next_change(budget, today)|trim %}
-            {% set tag = canEdit ? 'button' : 'div' %}
-            <{{ tag }} {% if canEdit %}type="button" data-action="budget-modal#open" data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}"{% endif %}
-                class="list-group-item {{ canEdit ? 'list-group-item-action' }} py-3">
-                <span class="d-flex align-items-center gap-2">
-                    {{ bm.dot(budget) }}
-                    <span class="fw-semibold text-truncate">{{ budget.name }}</span>
-                    <span class="ms-auto text-nowrap">{{ row.limit|money(currency) }}</span>
-                </span>
-                <span class="d-block small text-body-secondary mb-2">
-                    {{ budget.kindLabel }} · {{ bm.scope_line(budget, today)|lower }}{% if next %} · {{ next }}{% endif %}
-                </span>
-                {{ _self.progress(row) }}
-            </{{ tag }}>
-        {% endfor %}
+{# ── Filtros: se aplican al cambiar (GET); el periodo y el tamaño de página viajan ocultos ── #}
+{% set clearUrl = path('budget_index', {account: currentAccount.id, year: year, month: month, perPage: rows.itemNumberPerPage}) %}
+<form method="get" class="card border shadow-sm bg-body-tertiary mb-3">
+    <div class="card-body px-3 px-lg-4 py-3">
+        <input type="hidden" name="account" value="{{ currentAccount.id }}">
+        <input type="hidden" name="year" value="{{ year }}">
+        <input type="hidden" name="month" value="{{ month }}">
+        <input type="hidden" name="perPage" value="{{ rows.itemNumberPerPage }}">
+
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-lg">
+                <label class="form-label small mb-1" for="bf-type">Tipo</label>
+                <select name="type" id="bf-type" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Todos</option>
+                    <option value="expense" {{ filters.type == 'expense' ? 'selected' }}>Límites de gasto</option>
+                    <option value="income" {{ filters.type == 'income' ? 'selected' }}>Metas de ingreso</option>
+                </select>
+            </div>
+            <div class="col-6 col-lg">
+                <label class="form-label small mb-1" for="bf-frequency">Frecuencia</label>
+                <select name="frequency" id="bf-frequency" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Todas</option>
+                    {% for frequency in frequencies %}
+                        <option value="{{ frequency.value }}" {{ filters.frequency == frequency ? 'selected' }}>{{ frequency.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-lg">
+                <label class="form-label small mb-1" for="bf-category">Categoría</label>
+                <select name="category" id="bf-category" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Todas</option>
+                    {% if hasAccountWide %}
+                        <option value="account" {{ filters.category == 'account' ? 'selected' }}>Toda la cuenta</option>
+                    {% endif %}
+                    {% for category in categories %}
+                        <option value="{{ category.id }}" {{ filters.category is same as(category.id) ? 'selected' }}>{{ category.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-lg">
+                <label class="form-label small mb-1" for="bf-status">Situación</label>
+                <select name="status" id="bf-status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Todas</option>
+                    <option value="active" {{ filters.status == 'active' ? 'selected' }}>Vigentes</option>
+                    <option value="upcoming" {{ filters.status == 'upcoming' ? 'selected' }}>Por empezar</option>
+                    <option value="finished" {{ filters.status == 'finished' ? 'selected' }}>Finalizados</option>
+                </select>
+            </div>
+            {# Sin JavaScript no hay envío al cambiar: el botón lo sustituye. #}
+            <noscript>
+                <div class="col-12 col-lg-auto">
+                    <button type="submit" class="btn btn-sm btn-primary w-100">Filtrar</button>
+                </div>
+            </noscript>
+            {% if not filters.empty %}
+                <div class="col-12 col-lg-auto">
+                    <a href="{{ clearUrl }}" class="btn btn-sm btn-outline-primary w-100">
+                        <i class="fa-solid fa-eraser me-1" aria-hidden="true"></i>Limpiar
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</form>
+
+{# ── Tabla (lg+) y lista (móvil) ── #}
+<div class="card border shadow-sm" id="presupuestos-tabla">
+    <div class="card-header bg-body-tertiary border-bottom d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
+        {% if panel.empty %}
+            <span class="small text-body-secondary">{{ panel.label|capitalize }}</span>
+        {% else %}
+            <span class="small text-body-secondary d-none d-md-inline">{{ hint.wide }}</span>
+            <span class="small text-body-secondary d-md-none">{{ hint.narrow }}</span>
+            <span class="ms-auto">{{ bm.strip_legend(panel) }}</span>
+        {% endif %}
     </div>
 
-    {# ── Escritorio (≥ md): tabla ─────────────────────────────────────────── #}
-    <div class="card shadow-sm border d-none d-md-block">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
+    {% if panel.empty %}
+        <div class="card-body text-center py-5">
+            <i class="fa-solid fa-bullseye fa-2x text-muted mb-2" aria-hidden="true"></i>
+            {% if not filters.empty %}
+                <p class="mb-1">Ningún presupuesto con estos filtros en {{ panel.label }}.</p>
+                <a href="{{ clearUrl }}" class="btn btn-sm btn-outline-primary mt-2">
+                    <i class="fa-solid fa-eraser me-1" aria-hidden="true"></i>Limpiar filtros
+                </a>
+            {% else %}
+                <p class="mb-1">No hay presupuestos en {{ panel.label }}.</p>
+                <p class="small text-body-secondary mb-0">Elige otro periodo arriba{{ canEdit ? ', o crea uno nuevo' }}.</p>
+            {% endif %}
+        </div>
+    {% else %}
+
+        {# Tabla. Toda la fila abre el detalle (budget-modal#openRow), salvo sus botones. #}
+        <div class="table-responsive d-none d-lg-block">
+            <table class="table table-hover align-middle mb-0 budget-table">
+                <thead style="--bs-table-bg: var(--bs-tertiary-bg);">
                     <tr>
-                        <th class="small text-body-secondary fw-normal">Presupuesto</th>
-                        <th class="small text-body-secondary fw-normal">Tipo</th>
-                        <th class="small text-body-secondary fw-normal">Frecuencia</th>
-                        <th class="small text-body-secondary fw-normal text-end">Importe vigente</th>
-                        <th class="small text-body-secondary fw-normal" style="width: 22%">Este periodo</th>
-                        <th><span class="visually-hidden">Acciones</span></th>
+                        <th class="text-muted small text-uppercase fw-normal">Presupuesto</th>
+                        <th class="text-muted small text-uppercase fw-normal text-end">Importe</th>
+                        <th class="text-muted small text-uppercase fw-normal budget-table__bar">Progreso</th>
+                        <th><span class="visually-hidden">Cifra del periodo</span></th>
+                        <th class="text-muted small text-uppercase fw-normal">Estado</th>
+                        <th class="text-muted small text-uppercase fw-normal text-end">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for budget in budgets %}
-                        {% set row = progress[budget.id] %}
+                    {% set group = null %}
+                    {% for row in rows %}
+                        {% set budget = row.budget %}
+                        {% if budget.type != group %}
+                            {% set group = budget.type %}
+                            <tr class="budget-group-row">
+                                <th colspan="6" scope="colgroup"><span class="budget-group__title">{{ bm.group_title(budget) }}</span></th>
+                            </tr>
+                        {% endif %}
+                        {% set showUrl = path('budget_show', {id: budget.id, year: year, month: month}) %}
                         {% set next = bm.next_change(budget, today)|trim %}
-                        {% set current = budget.periodAt(today) %}
-                        <tr>
+                        {% set status = budget_labels.status(row) %}
+                        {% set amount = budget_labels.amount(row) %}
+                        {% set tone = row.outcome.tone %}
+                        <tr class="budget-table__row" data-action="click->budget-modal#openRow" data-budget-modal-url-param="{{ showUrl }}">
                             <td class="min-w-0">
                                 <div class="d-flex align-items-center gap-2 fw-semibold">{{ bm.dot(budget) }}<span class="text-break">{{ budget.name }}</span></div>
-                                <div class="small text-body-secondary">{{ bm.scope_line(budget, today) }}</div>
+                                <div class="small text-body-secondary">{{ budget.kindLabel }} · {{ bm.scope_line(budget, today)|lower }}</div>
                             </td>
-                            <td>{{ budget.expense ? 'Límite de gasto' : 'Meta de ingreso' }}</td>
-                            <td>{{ budget.frequency.label }}</td>
                             <td class="text-end text-nowrap">
-                                {{ row.limit|money(currency) }}
+                                {{ budget.schedule.amountAt(budget.referencePeriod(today))|money(currency) }}
                                 {% if next %}
                                     <div class="small text-info-emphasis"><i class="fa-regular fa-calendar me-1" aria-hidden="true"></i>{{ next }}</div>
                                 {% endif %}
                             </td>
-                            <td>{{ _self.progress(row) }}</td>
-                            <td class="text-end">
-                                {% if canEdit %}
-                                    <div class="d-inline-flex gap-2">
-                                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1"
-                                                data-bs-toggle="tooltip" data-bs-title="Cambiar importe" aria-label="Cambiar el importe de {{ budget.name }}"
-                                                data-action="budget-modal#open" data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}">
-                                            <i class="fa-solid fa-pen fa-sm"></i>
-                                        </button>
-                                        {% if budget.lastPeriod is null or budget.lastPeriod.compare(current) > 0 %}
-                                            <form method="post" class="d-inline-flex" action="{{ path('budget_finalize', {id: budget.id}) }}"
-                                                  data-controller="confirm" data-action="submit->confirm#submit"
-                                                  data-confirm-message-value="{{ _self.finalize_message(budget, today) }}"
-                                                  data-confirm-text-value="{{ budget.isUpcoming(today) ? 'Eliminar' : 'Finalizar' }}">
-                                                <input type="hidden" name="_token" value="{{ csrf_token('budget_finalize' ~ budget.id) }}">
-                                                <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-1"
-                                                        data-bs-toggle="tooltip" data-bs-title="Finalizar" aria-label="Finalizar {{ budget.name }}">
-                                                    <i class="fa-solid fa-flag-checkered fa-sm"></i>
-                                                </button>
-                                            </form>
-                                        {% endif %}
-                                    </div>
+                            <td class="budget-table__bar">
+                                {% if row.hasStrip %}
+                                    {{ bm.strip(row, budget_labels.barLabel(row)) }}
+                                {% else %}
+                                    {{ bm.bar(row.barPercent, tone, budget_labels.barLabel(row), row.limitMark) }}
                                 {% endif %}
                             </td>
+                            <td class="text-end text-nowrap small text-body-secondary">
+                                <strong class="fs-6 text-body">{{ amount.strong }}</strong> {{ amount.rest }}
+                            </td>
+                            <td>
+                                <span class="budget-pill text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle"
+                                      data-bs-toggle="tooltip" data-bs-title="{{ status.tip }}">
+                                    <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ status.pill }}
+                                </span>
+                            </td>
+                            <td class="text-end">{{ _self.actions(budget, today, showUrl, canEdit) }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
-{% endif %}
 
-{# ── Finalizados: plegado. Su historial se sigue viendo en el dashboard. ── #}
-{% if finished is not empty %}
-    <div class="mt-3">
-        <button type="button" class="btn btn-link text-body-secondary text-decoration-none px-0 budget-finished__toggle"
-                data-bs-toggle="collapse" data-bs-target="#budgetsFinished" aria-expanded="false" aria-controls="budgetsFinished">
-            <i class="fa-solid fa-chevron-right fa-xs me-1" aria-hidden="true"></i>Finalizados ({{ finished|length }})
-        </button>
-        <div class="collapse" id="budgetsFinished">
-            <div class="list-group shadow-sm mt-2">
-                {% for budget in finished %}
-                    {% set last = budget.schedule.amountAt(budget.lastPeriod) %}
-                    <div class="list-group-item d-flex flex-wrap align-items-center gap-2 column-gap-3">
-                        <span class="d-flex align-items-center gap-2 fw-semibold">{{ bm.dot(budget) }}{{ budget.name }}</span>
-                        <span class="small text-body-secondary">{{ budget.kindLabel }} de {{ last|money(currency) }}</span>
-                        <span class="small text-body-secondary">De {{ budget.firstPeriod.shortLabel }} a {{ budget.lastPeriod.shortLabel }} · su historial se sigue viendo en el dashboard</span>
-                        {% if canEdit %}
-                            <button type="button" class="btn btn-sm btn-outline-secondary ms-md-auto"
-                                    data-action="budget-modal#open"
-                                    data-budget-modal-url-param="{{ path('budget_new', {account: currentAccount.id, from: budget.id}) }}">
-                                Crear uno igual
-                            </button>
-                        {% endif %}
+        {# Lista (móvil): tocar una fila abre su detalle, que lleva las acciones. #}
+        <div class="list-group list-group-flush d-lg-none">
+            {% set group = null %}
+            {% for row in rows %}
+                {% set budget = row.budget %}
+                {% if budget.type != group %}
+                    {% set group = budget.type %}
+                    <div class="list-group-item budget-group">
+                        <h6 class="budget-group__title">{{ bm.group_title(budget) }}</h6>
                     </div>
-                {% endfor %}
-            </div>
+                {% endif %}
+                {% set status = budget_labels.status(row) %}
+                {% set amount = budget_labels.amount(row) %}
+                {% set tone = row.outcome.tone %}
+                <button type="button" class="list-group-item list-group-item-action py-3"
+                        data-action="budget-modal#open"
+                        data-budget-modal-url-param="{{ path('budget_show', {id: budget.id, year: year, month: month}) }}">
+                    <span class="d-flex align-items-center gap-2">
+                        {{ bm.dot(budget) }}
+                        <span class="fw-semibold text-truncate">{{ budget.name }}</span>
+                        <span class="budget-pill ms-auto text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle">
+                            <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ status.pill }}
+                        </span>
+                    </span>
+                    <span class="d-block small text-body-secondary mt-1 mb-2">
+                        {{ budget.kindLabel }} de {{ budget.schedule.amountAt(budget.referencePeriod(today))|money_short(currency) }}
+                    </span>
+                    <span class="d-flex align-items-center gap-3">
+                        <span class="flex-grow-1 min-w-0">
+                            {% if row.hasStrip %}
+                                {{ bm.strip(row, budget_labels.barLabel(row)) }}
+                            {% else %}
+                                {{ bm.bar(row.barPercent, tone, budget_labels.barLabel(row), row.limitMark) }}
+                            {% endif %}
+                        </span>
+                        <span class="small text-body-secondary text-nowrap"><strong class="text-body">{{ amount.strong }}</strong> {{ amount.rest }}</span>
+                    </span>
+                </button>
+            {% endfor %}
         </div>
-    </div>
+    {% endif %}
+</div>
+
+{% include 'partials/_pagination_bar.html.twig' with {
+    pagination: rows,
+    perPageOptions: perPageOptions,
+    anchor: 'presupuestos-tabla',
+    itemLabel: 'presupuesto',
+    itemLabelPlural: 'presupuestos',
+} only %}
 {% endif %}
 
 {% if canEdit %}
-    {# «Nuevo presupuesto» en móvil: sustituye al botón de la cabecera. #}
-    <button type="button" class="dash-fab btn btn-primary rounded-circle shadow position-fixed bottom-0 end-0 m-3 d-md-none"
+    {# «Nuevo presupuesto» por debajo de lg: sustituye al botón de la cabecera. #}
+    <button type="button" class="dash-fab btn btn-primary rounded-circle shadow position-fixed bottom-0 end-0 m-3 d-lg-none"
             aria-label="Nuevo presupuesto"
             data-action="budget-modal#open" data-budget-modal-url-param="{{ newUrl }}">
         <i class="fa-solid fa-plus"></i>
     </button>
 {% endif %}
 
-{# Contenedor del alta y la edición. El contenido entero (cabecera incluida) lo
-   pinta el servidor: budget/_form_new.html.twig o budget/_form_edit.html.twig.
-   En móvil, .budget-modal lo convierte en panel inferior (app.css). #}
+{# Contenedor del detalle, el alta y la edición. El contenido entero (cabecera
+   incluida) lo pinta el servidor: budget/_detail.html.twig, _form_new o
+   _form_edit. En móvil, .budget-modal lo convierte en panel inferior (app.css). #}
 <div class="modal fade budget-modal" id="budgetModal" tabindex="-1" aria-labelledby="budgetModalLabel" aria-hidden="true"
      data-budget-modal-target="modal">
     <div class="modal-dialog modal-dialog-centered">
@@ -198,15 +316,60 @@
 {% endif %}
 {% endblock %}
 
-{# Progreso del periodo en curso: barra y «91 % · cerca» (el texto, de
-   BudgetLabels::progressLabel()). row: BudgetRow de BudgetEvaluator::current(). #}
-{% macro progress(row) %}
+{# Acciones de una fila de la tabla: ver el detalle y, si puede editar, cambiar
+   el importe (o «Crear uno igual» si ya terminó), finalizar y eliminar.
+   Finalizar y eliminar se confirman con #confirm-modal (confirm_controller.js). #}
+{% macro actions(budget, today, showUrl, canEdit) %}
     {% import 'budget/_macros.html.twig' as bm %}
-    {% set label = budget_labels.progressLabel(row) %}
-    <span class="d-flex align-items-center gap-2">
-        <span class="flex-grow-1">{{ bm.bar(row.barPercent, row.outcome.tone, label, row.limitMark) }}</span>
-        <span class="small text-nowrap text-{{ row.outcome.tone }}-emphasis">{{ label }}</span>
-    </span>
+    {% import _self as page %}
+    {% set current = budget.periodAt(today) %}
+    <div class="d-inline-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1"
+                data-bs-toggle="tooltip" data-bs-title="Ver detalle" aria-label="Ver el detalle de {{ budget.name }}"
+                data-action="budget-modal#open" data-budget-modal-url-param="{{ showUrl }}">
+            <i class="fa-solid fa-eye fa-sm"></i>
+        </button>
+        {% if canEdit %}
+            {% if budget.hasEnded(today) %}
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1"
+                        data-bs-toggle="tooltip" data-bs-title="Crear uno igual" aria-label="Crear uno igual a {{ budget.name }}"
+                        data-action="budget-modal#open"
+                        data-budget-modal-url-param="{{ path('budget_new', {account: budget.account.id, from: budget.id}) }}">
+                    <i class="fa-solid fa-copy fa-sm"></i>
+                </button>
+            {% else %}
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1"
+                        data-bs-toggle="tooltip" data-bs-title="Cambiar importe" aria-label="Cambiar el importe de {{ budget.name }}"
+                        data-action="budget-modal#open" data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}">
+                    <i class="fa-solid fa-pen fa-sm"></i>
+                </button>
+            {% endif %}
+            {# Finalizar solo si le queda algún periodo después del en curso. #}
+            {% if budget.lastPeriod is null or budget.lastPeriod.compare(current) > 0 %}
+                <form method="post" class="d-inline-flex" action="{{ path('budget_finalize', {id: budget.id}) }}"
+                      data-controller="confirm" data-action="submit->confirm#submit"
+                      data-confirm-message-value="{{ page.finalize_message(budget, today) }}"
+                      data-confirm-text-value="{{ budget.isUpcoming(today) ? 'Eliminar' : 'Finalizar' }}"
+                      data-confirm-danger-value="{{ budget.isUpcoming(today) ? 'true' : 'false' }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token('budget_finalize' ~ budget.id) }}">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary py-0 px-1"
+                            data-bs-toggle="tooltip" data-bs-title="Finalizar" aria-label="Finalizar {{ budget.name }}">
+                        <i class="fa-solid fa-flag-checkered fa-sm"></i>
+                    </button>
+                </form>
+            {% endif %}
+            <form method="post" class="d-inline-flex" action="{{ path('budget_delete', {id: budget.id}) }}"
+                  data-controller="confirm" data-action="submit->confirm#submit"
+                  data-confirm-message-value="{{ bm.delete_message(budget) }}"
+                  data-confirm-text-value="Eliminar">
+                <input type="hidden" name="_token" value="{{ csrf_token('budget_delete' ~ budget.id) }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1"
+                        data-bs-toggle="tooltip" data-bs-title="Eliminar" aria-label="Eliminar {{ budget.name }}">
+                    <i class="fa-solid fa-trash fa-sm"></i>
+                </button>
+            </form>
+        {% endif %}
+    </div>
 {% endmacro %}
 
 {# Confirmación de «Finalizar». Si aún no ha empezado, no hay historial que

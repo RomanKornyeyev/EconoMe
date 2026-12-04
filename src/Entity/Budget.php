@@ -23,6 +23,9 @@ use Doctrine\ORM\Mapping as ORM;
  * - Tipo, ámbito y frecuencia no cambian tras crearlo: cambiarían el significado
  *   del historial. Para eso se finaliza y se crea otro.
  * - Sin nombre propio: el de su categoría, o «Gasto total» / «Ingresos totales».
+ * - Eliminar es un borrado lógico (`deletedAt`), como en Account: desaparece de
+ *   todo (BudgetRepository lo filtra y el controlador da 404), pero queda en la
+ *   BD. Borrar la categoría o la cuenta sí se lo lleva (ON DELETE CASCADE).
  */
 #[ORM\Entity(repositoryClass: BudgetRepository::class)]
 #[ORM\Table(name: 'budget')]
@@ -66,6 +69,9 @@ class Budget
 
     #[ORM\Column(type: 'date_immutable', nullable: true)]
     private ?\DateTimeImmutable $endDate = null;
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    private ?\DateTimeImmutable $deletedAt = null;
 
     /** @var Collection<int, BudgetAmount> */
     #[ORM\OneToMany(targetEntity: BudgetAmount::class, mappedBy: 'budget', cascade: ['persist', 'remove'], orphanRemoval: true)]
@@ -189,6 +195,38 @@ class Budget
     public function isUpcoming(\DateTimeInterface $today): bool
     {
         return $this->startDate > \DateTimeImmutable::createFromInterface($today)->setTime(0, 0);
+    }
+
+    /**
+     * El periodo de referencia hoy: el en curso o, si aún no ha empezado, el
+     * primero; si ya terminó, el último. El de la cifra «importe vigente» y el
+     * de BudgetEvaluator::current().
+     */
+    public function referencePeriod(\DateTimeInterface $today): BudgetPeriod
+    {
+        return match (true) {
+            $this->isUpcoming($today) => $this->firstPeriod(),
+            // hasEnded() implica fin: el ?? solo calma al analizador de tipos.
+            $this->hasEnded($today)   => $this->lastPeriod() ?? $this->periodAt($today),
+            default                   => $this->periodAt($today),
+        };
+    }
+
+    // ── Borrado lógico ────────────────────────────────────────────────────
+
+    public function getDeletedAt(): ?\DateTimeImmutable
+    {
+        return $this->deletedAt;
+    }
+
+    public function isDeleted(): bool
+    {
+        return $this->deletedAt !== null;
+    }
+
+    public function softDelete(): void
+    {
+        $this->deletedAt = new \DateTimeImmutable();
     }
 
     // ── Tramos de importe ─────────────────────────────────────────────────

@@ -170,6 +170,40 @@ final class BudgetLabels
             . $tail;
     }
 
+    /**
+     * Resultado de un periodo de la tira, para el desglose del detalle
+     * (budget/_detail.html.twig): «Cumplido», «+90 €», «Faltaron 200 €» o, el
+     * en curso, cómo va («Vas rápido»). Con su tono de Bootstrap.
+     *
+     * @param array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome} $segment
+     * @return array{label: string, tone: string}
+     */
+    public function periodResult(BudgetRow $row, array $segment): array
+    {
+        $currency = $this->currency($row->budget);
+        $diff = bcsub($segment['spent'], $segment['limit'], 2);
+
+        return match ($segment['state']) {
+            BudgetRow::SEGMENT_MET => [
+                'label' => !$row->budget->isExpense() && bccomp($diff, '0', 2) > 0
+                    ? '+' . $this->money->moneyShort($diff, $currency)
+                    : ($row->budget->isExpense() ? 'Cumplido' : 'Alcanzada'),
+                'tone'  => 'success',
+            ],
+            BudgetRow::SEGMENT_FAILED => [
+                'label' => $row->budget->isExpense()
+                    ? '+' . $this->money->moneyShort($diff, $currency)
+                    : 'Faltaron ' . $this->money->moneyShort(bcsub($segment['limit'], $segment['spent'], 2), $currency),
+                'tone'  => 'danger',
+            ],
+            BudgetRow::SEGMENT_OPEN => $segment['outcome'] !== null
+                ? ['label' => $segment['outcome']->title(), 'tone' => $segment['outcome']->tone()]
+                : ['label' => 'En curso', 'tone' => 'secondary'],
+            BudgetRow::SEGMENT_FUTURE => ['label' => 'Por venir', 'tone' => 'secondary'],
+            default                   => ['label' => 'Sin presupuesto', 'tone' => 'secondary'],
+        };
+    }
+
     // ── KPI del dashboard ─────────────────────────────────────────────────
 
     /**
@@ -226,26 +260,6 @@ final class BudgetLabels
                 'note'  => 'Aún no ha empezado',
                 'tone'  => 'secondary',
             ],
-        };
-    }
-
-    // ── Página Presupuestos ───────────────────────────────────────────────
-
-    /** Progreso del periodo en curso en la lista: «91 % · cerca», «105 % · excedido», «Empieza en dic 2026». */
-    public function progressLabel(BudgetRow $row): string
-    {
-        if ($row->outcome === BudgetOutcome::Pending) {
-            return 'Empieza en ' . $row->period()->shortLabel();
-        }
-
-        return $row->percent() . ' %' . match ($row->outcome) {
-            BudgetOutcome::Over, BudgetOutcome::Exceeded => ' · excedido',
-            BudgetOutcome::Near                          => ' · cerca',
-            BudgetOutcome::Fast                          => ' · vas rápido',
-            BudgetOutcome::GoalReached                   => ' · alcanzada',
-            BudgetOutcome::OnTrack, BudgetOutcome::GoalPending, BudgetOutcome::Running,
-            BudgetOutcome::Met, BudgetOutcome::GoalMissed, BudgetOutcome::Pending,
-            BudgetOutcome::AllMet, BudgetOutcome::MostlyMet, BudgetOutcome::PartlyMet, BudgetOutcome::RarelyMet => '',
         };
     }
 

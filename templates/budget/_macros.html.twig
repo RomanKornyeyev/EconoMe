@@ -75,6 +75,37 @@
     </span>
 {% endmacro %}
 
+{# Leyenda de las tiras (cumplido, no, en curso y, si alguna tiene huecos, sin
+   presupuesto), si hay alguna en el panel. Solo en escritorio: en móvil no
+   cabe en la cabecera. panel: App\Budget\BudgetPanel. #}
+{% macro strip_legend(panel) %}
+    {% if panel.rows|filter(r => r.hasStrip)|length > 0 %}
+        <span class="budget-legend small text-body-secondary d-none d-lg-inline-flex">
+            <span><span class="budget-strip__seg budget-strip__seg--met"></span>cumplido</span>
+            <span><span class="budget-strip__seg budget-strip__seg--failed"></span>no</span>
+            <span><span class="budget-strip__seg budget-strip__seg--open"></span>en curso</span>
+            {% if panel.hasGaps %}
+                <span><span class="budget-strip__seg budget-strip__seg--none"></span>sin presupuesto</span>
+            {% endif %}
+        </span>
+    {% endif %}
+{% endmacro %}
+
+{# Confirmación de eliminar (borrado lógico): en la tabla y en el pie del modal. #}
+{% macro delete_message(budget) -%}
+    ¿Eliminar «{{ budget.name }}»? Dejará de verse aquí y en el dashboard, con todo su historial. Si solo quieres dejar de usarlo, mejor finalízalo: así conservas su historial.
+{%- endmacro %}
+
+{# Título del grupo de una lista de presupuestos: «↘ Gastos · límites»,
+   «↗ Ingresos · metas». Lo envuelve cada lista (.budget-group__title). #}
+{% macro group_title(budget) -%}
+    {%- if budget.expense -%}
+        <i class="fa-solid fa-arrow-trend-down" aria-hidden="true"></i>Gastos <span>· límites</span>
+    {%- else -%}
+        <i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i>Ingresos <span>· metas</span>
+    {%- endif -%}
+{%- endmacro %}
+
 {# «Categoría · desde ene 2026 hasta dic 2026», o «Toda la cuenta · …». #}
 {% macro scope_line(budget, today) -%}
     {{ budget.accountWide ? 'Toda la cuenta' : 'Categoría' }} ·

@@ -1,0 +1,36 @@
+{#
+  Historial de importes de un presupuesto: cada cambio con su estado (vigente,
+  programado, anterior). Lo comparten el cambio de importe (con «Quitar») y el
+  detalle (solo lectura).
+
+  Variables:
+    - budget, changes (AmountSchedule::changes()), current (periodo en curso)
+    - removable: muestra «Quitar» en los cambios que se pueden quitar
+#}
+{% set currency = budget.account.currency %}
+<ul class="list-unstyled d-flex flex-column gap-2 mb-2">
+    {% for change in changes %}
+        {% set status = change.status(current) %}
+        <li class="d-flex flex-wrap align-items-center gap-2 rounded-3 bg-body-secondary px-3 py-2">
+            <div class="flex-grow-1 min-w-0">
+                <div class="small">{{ change.label }}</div>
+                {% if change.once %}
+                    <div class="small text-body-secondary">Después vuelve a {{ change.baseAmount|money(currency) }}</div>
+                {% endif %}
+            </div>
+            <span class="small fw-semibold text-nowrap">{{ change.amount|money(currency) }}</span>
+            <span class="badge rounded-pill fw-normal {{ {current: 'bg-success-subtle text-success-emphasis', upcoming: 'bg-primary-subtle text-primary-emphasis', past: 'bg-body-tertiary text-body-secondary'}[status] }}">
+                {{ {current: 'Vigente', upcoming: 'Programado', past: 'Anterior'}[status] }}
+            </span>
+            {% if removable and change.isRemovable(current) %}
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0"
+                        aria-label="Quitar el cambio: {{ change.label }}"
+                        data-action="budget-modal#removeChange"
+                        data-budget-modal-url-param="{{ path('budget_change_remove', {id: budget.id, key: change.from.key}) }}"
+                        data-budget-modal-token-param="{{ csrf_token('budget_change' ~ budget.id) }}">
+                    Quitar
+                </button>
+            {% endif %}
+        </li>
+    {% endfor %}
+</ul>

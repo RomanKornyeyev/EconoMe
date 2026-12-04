@@ -35,16 +35,7 @@
             <span class="small text-body-secondary d-none d-md-inline">{{ hint.wide }}</span>
             <span class="small text-body-secondary d-md-none">{{ hint.narrow }}</span>
             {# Leyenda de las tiras, si hay alguna (año, semanales del mes). #}
-            {% if panel.rows|filter(r => r.hasStrip)|length > 0 %}
-                <span class="budget-legend small text-body-secondary d-none d-lg-inline-flex">
-                    <span><span class="budget-strip__seg budget-strip__seg--met"></span>cumplido</span>
-                    <span><span class="budget-strip__seg budget-strip__seg--failed"></span>no</span>
-                    <span><span class="budget-strip__seg budget-strip__seg--open"></span>en curso</span>
-                    {% if panel.hasGaps %}
-                        <span><span class="budget-strip__seg budget-strip__seg--none"></span>sin presupuesto</span>
-                    {% endif %}
-                </span>
-            {% endif %}
+            {{ bm.strip_legend(panel) }}
             <a href="{{ path('budget_index', {account: currentAccount.id}) }}" class="ms-auto small">Gestionar</a>
         {% endif %}
     </div>
@@ -81,13 +72,7 @@
             {% if budget.type != group %}
                 {% set group = budget.type %}
                 <div class="list-group-item budget-group">
-                    <h6 class="budget-group__title">
-                        {%- if budget.expense -%}
-                            <i class="fa-solid fa-arrow-trend-down" aria-hidden="true"></i>Gastos <span>· límites</span>
-                        {%- else -%}
-                            <i class="fa-solid fa-arrow-trend-up" aria-hidden="true"></i>Ingresos <span>· metas</span>
-                        {%- endif -%}
-                    </h6>
+                    <h6 class="budget-group__title">{{ bm.group_title(budget) }}</h6>
                 </div>
             {% endif %}
             {% set outcome = row.outcome %}

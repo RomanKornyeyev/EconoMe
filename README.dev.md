@@ -23,6 +23,21 @@ solo lo que hay que saber para tocar el código.
   porque Doctrine inserta antes de borrar y chocaría con el índice único.
 - **`category` va con `ON DELETE CASCADE`** (no `SET NULL`): borrar una categoría
   borra sus presupuestos, y la confirmación de borrado lo avisa.
+- **Eliminar un presupuesto es un borrado lógico** (`budget.deleted_at`,
+  `Budget::softDelete()`), como las cuentas.
+  - Todas las consultas de `BudgetRepository` lo filtran, también la de
+    unicidad: uno eliminado no impide crear otro igual. `find()` no filtra.
+  - `BudgetController` da 404 con uno eliminado en todas sus rutas
+    (`visible()`). Una ruta nueva con `{id}` tiene que llamarlo.
+  - Borrar la categoría o la cuenta sí lo borra de verdad (CASCADE).
+- **La página es una tabla por periodo** que reutiliza `BudgetEvaluator::panel()`,
+  como el panel del dashboard. Los filtros están en `BudgetFilter`, y los años y
+  meses del selector en `BudgetCalendar`. Las filas, ya evaluadas, se paginan
+  con KnpPaginator sobre un array (`partials/_pagination_bar.html.twig`).
+  Detalle, alta y edición van en un solo modal (`budget_modal_controller.js`).
+- **Selector de periodo compartido**: `partials/_period_selector.html.twig`, con
+  el dashboard. Va dentro de una cabecera `.dash-header`, de la que saca el
+  reparto en móvil.
 - **Enum `App\Enum\Frequency`**: `RecurringTransaction::FREQ_*` apuntan a él. La
   columna de recurrentes sigue siendo una cadena.
 - **«Qué va a pasar» se calcula en el servidor** (`budget_preview`): la lógica de
@@ -39,8 +54,9 @@ solo lo que hay que saber para tocar el código.
   rehace los desplegables al cambiar de frecuencia; el servidor pinta los de la
   frecuencia que llega en el POST.
 - **Los textos de cómo va un presupuesto viven en `BudgetLabels`** (etiqueta y
-  tooltip del panel, cifra, cabecera, KPI, progreso de la página y la línea del
-  periodo en curso de «Qué va a pasar»). En Twig es el global `budget_labels`.
+  tooltip del panel y la tabla, cifra, cabecera, KPI, el resultado de cada
+  periodo en el detalle y la línea del periodo en curso de «Qué va a pasar»).
+  En Twig es el global `budget_labels`.
   - Devuelve texto plano, nunca HTML: Twig lo escapa y pone el formato.
   - Sus `match` sobre `BudgetOutcome` no tienen `default`: un estado nuevo da
     error hasta tener texto, y `tests/Budget/BudgetLabelsTest.php` lo caza.
@@ -52,8 +68,9 @@ solo lo que hay que saber para tocar el código.
   el resto de la app sigue con `number_format` en sus plantillas.
 - En el dashboard, el KPI «Presupuestos» sustituye a «Recurrentes activos»; los
   recurrentes pasan a la píldora de la tarjeta de balance en todos los tamaños.
-- **Despliegue**: migración `Version20261111151255` y `asset-map:compile` (hay
-  un controller nuevo y cambia `styles/app.css`).
+- **Despliegue**: migraciones `Version20261111151255` y `Version20261203120000`
+  (`budget.deleted_at`), y `asset-map:compile` (hay un controller nuevo y cambia
+  `styles/app.css`).
 
 ---
 

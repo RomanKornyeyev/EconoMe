@@ -11,6 +11,9 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
+ * Todas las consultas dejan fuera los presupuestos eliminados (borrado lógico,
+ * Budget::softDelete()). find() no los filtra: BudgetController da 404 con ellos.
+ *
  * @extends ServiceEntityRepository<Budget>
  */
 class BudgetRepository extends ServiceEntityRepository
@@ -33,6 +36,7 @@ class BudgetRepository extends ServiceEntityRepository
             ->leftJoin('b.category', 'c')
             ->leftJoin('b.amounts', 'a')
             ->where('b.account = :account')
+            ->andWhere('b.deletedAt IS NULL')
             ->setParameter('account', $account)
             ->addOrderBy('CASE WHEN b.category IS NULL THEN 0 ELSE 1 END', 'ASC')
             ->addOrderBy('c.name', 'ASC')
@@ -46,7 +50,8 @@ class BudgetRepository extends ServiceEntityRepository
     /**
      * Presupuestos con el mismo tipo, ámbito y frecuencia cuya vigencia se
      * solapa con [first, last] (last null = sin fin). Es la regla de unicidad:
-     * no cabe en un índice único, así que se comprueba aquí.
+     * no cabe en un índice único, así que se comprueba aquí. Uno eliminado no
+     * cuenta: se puede volver a crear.
      *
      * @return list<Budget>
      */
@@ -63,6 +68,7 @@ class BudgetRepository extends ServiceEntityRepository
             ->where('b.account = :account')
             ->andWhere('b.type = :type')
             ->andWhere('b.frequency = :frequency')
+            ->andWhere('b.deletedAt IS NULL')
             ->andWhere('b.endDate IS NULL OR b.endDate >= :firstStart')
             ->setParameter('account', $account)
             ->setParameter('type', $type)
@@ -86,7 +92,8 @@ class BudgetRepository extends ServiceEntityRepository
 
     /**
      * Nº de presupuestos por categoría de una cuenta: el aviso al borrar una
-     * categoría, que se los lleva por delante (ON DELETE CASCADE).
+     * categoría, que se los lleva por delante (ON DELETE CASCADE). Los
+     * eliminados no se avisan: ya no se ven.
      *
      * @return array<int, int> id de categoría => nº de presupuestos
      */
@@ -96,6 +103,7 @@ class BudgetRepository extends ServiceEntityRepository
             ->select('IDENTITY(b.category) AS categoryId', 'COUNT(b.id) AS cnt')
             ->where('b.account = :account')
             ->andWhere('b.category IS NOT NULL')
+            ->andWhere('b.deletedAt IS NULL')
             ->setParameter('account', $account)
             ->groupBy('b.category')
             ->getQuery()
@@ -114,6 +122,7 @@ class BudgetRepository extends ServiceEntityRepository
         return (int) $this->createQueryBuilder('b')
             ->select('COUNT(b.id)')
             ->where('b.category = :category')
+            ->andWhere('b.deletedAt IS NULL')
             ->setParameter('category', $category)
             ->getQuery()
             ->getSingleScalarResult();

@@ -796,6 +796,47 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     color: var(--bs-secondary-color);
 }
 
+/* ---- Página «Presupuestos» (budget/index.html.twig) ---- */
+/* Toda la fila abre el detalle (budget-modal#openRow). */
+.budget-table__row { cursor: pointer; }
+.budget-table__bar { width: 24%; min-width: 10rem; }
+
+/* Separador de grupo dentro de la tabla: el mismo que el del panel
+   (.budget-group), con el fondo puesto como lo pide la tabla de Bootstrap
+   (--bs-table-bg) y sin el resaltado de .table-hover, que no es una fila. */
+.budget-group-row > th {
+    --bs-table-bg: var(--bs-tertiary-bg);
+    padding-top: .5rem;
+    padding-bottom: .5rem;
+}
+
+.table-hover > tbody > tr.budget-group-row:hover > * {
+    --bs-table-bg-state: transparent;
+    --bs-table-color-state: initial;
+}
+
+/* Detalle (budget/_detail.html.twig): bloques y desglose por periodos, que con
+   las ~52 semanas del año se desplaza en vez de alargar el modal. */
+.budget-detail__section { margin-bottom: 1.5rem; }
+
+.budget-detail__title {
+    margin-bottom: .5rem;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.budget-detail__periods {
+    max-height: 15rem;
+    overflow-y: auto;
+}
+
+.budget-detail__periods > li {
+    padding: .375rem 0;
+    border-bottom: var(--bs-border-width) solid var(--bs-border-color-translucent);
+}
+
+.budget-detail__periods > li:last-child { border-bottom: 0; }
+
 /* Etiqueta de estado: «+26 €», «272 € libres», «Sem. del 19 oct»… */
 .budget-pill {
     display: inline-flex;
@@ -854,13 +895,4 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
 
 .budget-preview__title {
     letter-spacing: .02em;
-}
-
-/* «Finalizados»: el chevron gira al desplegar (Bootstrap pone aria-expanded). */
-.budget-finished__toggle .fa-chevron-right {
-    transition: transform .15s ease;
-}
-
-.budget-finished__toggle[aria-expanded="true"] .fa-chevron-right {
-    transform: rotate(90deg);
 }

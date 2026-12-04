@@ -98,12 +98,7 @@ class BudgetEvaluator
         $today = $today->setTime(0, 0);
         $plans = [];
         foreach ($budgets as $budget) {
-            $period = $budget->periodAt($today);
-            $schedule = $budget->getSchedule();
-            if (!$schedule->covers($period)) {
-                $period = $budget->isUpcoming($today) ? $schedule->first : $schedule->last;
-            }
-            $plans[] = [$budget, $schedule, [$period]];
+            $plans[] = [$budget, $budget->getSchedule(), [$budget->referencePeriod($today)]];
         }
 
         $entries = $this->entriesFor($account, $plans);

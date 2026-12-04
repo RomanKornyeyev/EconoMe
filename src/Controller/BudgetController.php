@@ -2,17 +2,21 @@
 
 namespace App\Controller;
 
+use App\Budget\BudgetCalendar;
 use App\Budget\BudgetEditor;
 use App\Budget\BudgetEvaluator;
+use App\Budget\BudgetFilter;
 use App\Budget\BudgetPeriod;
 use App\Entity\Account;
 use App\Entity\Budget;
 use App\Enum\Frequency;
 use App\Form\BudgetAmountType;
 use App\Form\BudgetType;
+use App\Pagination\PageSize;
 use App\Repository\BudgetRepository;
 use App\Service\AccountService;
 use Doctrine\ORM\EntityManagerInterface;
+use Knp\Component\Pager\PaginatorInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
@@ -23,17 +27,23 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * Página «Presupuestos»: lista, alta, cambios de importe, finalizar y eliminar.
- * Diseño en claude/presupuestos.md.
+ * Página «Presupuestos»: tabla por periodo, detalle, alta, cambios de importe,
+ * finalizar y eliminar. Diseño en claude/presupuestos.md §5.2.
  *
- * Alta y edición viven solo en un modal (budget_modal_controller.js), como en
- * categorías: con XHR responden JSON {ok, body} y sin XHR vuelven a la lista con
- * un flash (ver modalResponse()).
+ * Detalle, alta y edición viven solo en un modal (budget_modal_controller.js),
+ * como en categorías: con XHR responden JSON {ok, body} y sin XHR vuelven a la
+ * lista (con un flash si hacía falta; ver modalResponse()).
+ *
+ * Eliminar es un borrado lógico (Budget::softDelete()): uno eliminado da 404 en
+ * todas las rutas, como si no existiera (visible()).
  */
 #[IsGranted('ROLE_USER')]
 #[Route('/budget', name: 'budget_')]
 class BudgetController extends AbstractController
 {
+    /** Pocos presupuestos por cuenta: con 25 casi nunca hace falta paginar. */
+    private const PER_PAGE_DEFAULT = 25;
+
     public function __construct(
         private AccountService $accountService,
         private BudgetRepository $budgetRepo,
@@ -42,10 +52,16 @@ class BudgetController extends AbstractController
         private EntityManagerInterface $em,
     ) {}
 
-    // ── Lista ────────────────────────────────────────────────────────────────
+    // ── Tabla ────────────────────────────────────────────────────────────────
 
+    /**
+     * La tabla se comporta como el panel del dashboard (BudgetEvaluator::panel()):
+     * en el periodo elegido (por defecto, el año en curso entero) cada presupuesto
+     * sale con su barra o su tira, agrupados en gastos e ingresos. Encima, los
+     * filtros (BudgetFilter); el periodo no es uno de ellos.
+     */
     #[Route('', name: 'index', methods: ['GET'])]
-    public function index(Request $request): Response
+    public function index(Request $request, PaginatorInterface $paginator): Response
     {
         $accounts = $this->accountService->getActiveAccountsForUser($this->getUser());
         if (empty($accounts)) {
@@ -59,24 +75,84 @@ class BudgetController extends AbstractController
         $this->denyAccessUnlessGranted('ACCOUNT_VIEW', $account);
 
         $today = new \DateTimeImmutable('today');
-        $active = [];
-        $finished = [];
-        foreach ($this->budgetRepo->findByAccount($account) as $budget) {
-            if ($budget->hasEnded($today)) {
-                $finished[] = $budget;
-            } else {
-                $active[] = $budget;
-            }
+        [$year, $month] = $this->viewPeriod($request, $today);
+
+        $all = $this->budgetRepo->findByAccount($account);
+        $filters = BudgetFilter::fromQuery($request->query, $all);
+        $budgets = $filters->apply($all, $today);
+        $panel = $this->evaluator->panel($account, $budgets, $year, $month, $today);
+
+        $page = max(1, $request->query->getInt('page', 1));
+        $perPage = PageSize::fromRequest($request, self::PER_PAGE_DEFAULT);
+        $rows = $paginator->paginate($panel->byType(), $page, $perPage);
+
+        // Una página que se ha quedado vacía (se eliminó lo último que tenía): a la última que queda.
+        if ($page > 1 && \count($rows) === 0) {
+            return $this->redirectToRoute('budget_index', ['page' => max(1, (int) ceil($rows->getTotalItemCount() / $perPage))] + $request->query->all());
+        }
+
+        $years = BudgetCalendar::years($all, $today);
+        if (!\in_array($year, $years, true)) {
+            $years[] = $year;
+            rsort($years);
         }
 
         return $this->render('budget/index.html.twig', [
-            'hasAccounts'    => true,
-            'accounts'       => $accounts,
-            'currentAccount' => $account,
-            'budgets'        => $active,
-            'finished'       => $finished,
-            'progress'       => $this->evaluator->current($account, $active, $today),
-            'today'          => $today,
+            'hasAccounts'     => true,
+            'accounts'        => $accounts,
+            'currentAccount'  => $account,
+            'hasBudgets'      => $all !== [],
+            'panel'           => $panel,
+            'rows'            => $rows,
+            'perPageOptions'  => PageSize::OPTIONS,
+            'filters'         => $filters,
+            'categories'      => BudgetFilter::categoriesOf($all),
+            'frequencies'     => BudgetFilter::frequenciesOf($all),
+            'hasAccountWide'  => array_filter($all, fn (Budget $budget) => $budget->isAccountWide()) !== [],
+            'year'            => $year,
+            'month'           => $month,
+            'availableYears'  => $years,
+            'availableMonths' => BudgetCalendar::months($budgets, $year),
+            'today'           => $today,
+        ]);
+    }
+
+    // ── Detalle ──────────────────────────────────────────────────────────────
+
+    /**
+     * Detalle de un presupuesto (modal), desde la tabla: cómo va ahora, cómo fue
+     * en el periodo que se mira, con su desglose, y su historial de importes.
+     * Sin XHR no hay página que pintar: a la tabla, en ese periodo.
+     */
+    #[Route('/{id}', name: 'show', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function show(Budget $budget, Request $request): Response
+    {
+        $this->visible($budget);
+        $account = $budget->getAccount();
+        $this->denyAccessUnlessGranted('ACCOUNT_VIEW', $account);
+
+        $today = new \DateTimeImmutable('today');
+        [$year, $month] = $this->viewPeriod($request, $today);
+        if (!$request->isXmlHttpRequest()) {
+            return $this->redirectToRoute('budget_index', ['account' => $account->getId(), 'year' => $year, 'month' => $month]);
+        }
+
+        $panel = $this->evaluator->panel($account, [$budget], $year, $month, $today);
+
+        return new JsonResponse([
+            'ok'   => true,
+            'body' => $this->renderView('budget/_detail.html.twig', [
+                'budget'    => $budget,
+                'now'       => $this->evaluator->current($account, [$budget], $today)[$budget->getId()],
+                'view'      => $panel->rows[0] ?? null,
+                'viewLabel' => $panel->label,
+                'year'      => $year,
+                'month'     => $month,
+                'current'   => $budget->periodAt($today),
+                'changes'   => $budget->getSchedule()->changes(),
+                'canEdit'   => $this->isGranted('ACCOUNT_EDIT', $account),
+                'today'     => $today,
+            ]),
         ]);
     }
 
@@ -110,7 +186,7 @@ class BudgetController extends AbstractController
         // «Crear uno igual»: empieza justo después del original, aunque eso sea
         // pasado (sin hueco), dentro de lo que se puede elegir.
         $source = $request->query->getInt('from') ? $this->budgetRepo->find($request->query->getInt('from')) : null;
-        if ($source !== null && $source->getAccount() === $account) {
+        if ($source !== null && !$source->isDeleted() && $source->getAccount() === $account) {
             $last = $source->lastPeriod() ?? $source->periodAt($today);
             $frequency = $source->getFrequency();
             $options = BudgetType::periodOptions($today)['frequencies'][$frequency->value];
@@ -171,6 +247,7 @@ class BudgetController extends AbstractController
     #[Route('/{id}/edit', name: 'edit', methods: ['GET', 'POST'], requirements: ['id' => '\d+'])]
     public function edit(Budget $budget, Request $request): Response
     {
+        $this->visible($budget);
         $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $budget->getAccount());
         $today = new \DateTimeImmutable('today');
 
@@ -200,6 +277,7 @@ class BudgetController extends AbstractController
     #[Route('/{id}/preview', name: 'preview', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function preview(Budget $budget, Request $request): Response
     {
+        $this->visible($budget);
         $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $budget->getAccount());
         $today = new \DateTimeImmutable('today');
 
@@ -228,6 +306,7 @@ class BudgetController extends AbstractController
     #[Route('/{id}/change/{key}/remove', name: 'change_remove', methods: ['POST'], requirements: ['id' => '\d+', 'key' => '\d{4}-\d{2}-\d{2}'])]
     public function removeChange(Budget $budget, string $key, Request $request): Response
     {
+        $this->visible($budget);
         $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $budget->getAccount());
         $today = new \DateTimeImmutable('today');
 
@@ -259,6 +338,7 @@ class BudgetController extends AbstractController
     #[Route('/{id}/finalize', name: 'finalize', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function finalize(Budget $budget, Request $request): Response
     {
+        $this->visible($budget);
         $account = $budget->getAccount();
         $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $account);
 
@@ -268,42 +348,46 @@ class BudgetController extends AbstractController
             if ($this->editor->finalize($budget, $today)) {
                 $this->addFlash('success', sprintf('Presupuesto «%s» finalizado: deja de contar después de %s. Su historial se conserva.', $name, $budget->periodAt($today)->labelWithArticle()));
             } else {
-                $this->em->remove($budget);
+                $budget->softDelete();
                 $this->addFlash('success', sprintf('Presupuesto «%s» eliminado: aún no había empezado.', $name));
             }
             $this->em->flush();
         }
 
-        return $this->redirectToRoute('budget_index', ['account' => $account->getId()]);
+        return $this->back($request, $account);
     }
 
+    /** Borrado lógico: deja de verse en la página y en el dashboard, pero queda en la BD. */
     #[Route('/{id}/delete', name: 'delete', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function delete(Budget $budget, Request $request): Response
     {
+        $this->visible($budget);
         $account = $budget->getAccount();
         $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $account);
 
         if ($this->isCsrfTokenValid('budget_delete' . $budget->getId(), $request->request->getString('_token'))) {
             $name = $budget->getName();
-            $this->em->remove($budget);
+            $budget->softDelete();
             $this->em->flush();
             $this->addFlash('success', sprintf('Presupuesto «%s» eliminado.', $name));
         }
 
-        return $this->redirectToRoute('budget_index', ['account' => $account->getId()]);
+        return $this->back($request, $account);
     }
 
     // ── Del panel del dashboard a los movimientos ───────────────────────────
 
     /**
-     * Salto de una fila del panel a sus movimientos: el ámbito y el tipo del
-     * presupuesto en las fechas que se miraban. Hace escala aquí, como el
-     * drill-down del donut, para dejar un flash que diga qué se ha filtrado y
-     * ofrezca la vuelta al dashboard.
+     * Salto de una fila del panel (o del detalle de la página) a sus
+     * movimientos: el ámbito y el tipo del presupuesto en las fechas que se
+     * miraban. Hace escala aquí, como el drill-down del donut, para dejar un
+     * flash que diga qué se ha filtrado y ofrezca la vuelta: al dashboard o, con
+     * ?back=budget, a la página de presupuestos, en el mismo periodo.
      */
     #[Route('/{id}/transactions', name: 'transactions', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function transactions(Budget $budget, Request $request): Response
     {
+        $this->visible($budget);
         $account = $budget->getAccount();
         $this->denyAccessUnlessGranted('ACCOUNT_VIEW', $account);
 
@@ -315,11 +399,12 @@ class BudgetController extends AbstractController
         if ($request->query->has('year')) {
             $back += ['year' => $request->query->getInt('year'), 'month' => $request->query->getInt('month')];
         }
+        $backRoute = $request->query->getString('back') === 'budget' ? 'budget_index' : 'dashboard';
 
         $this->addFlash('info_html', sprintf(
             '<a href="%s" class="alert-link"><i class="fa-solid fa-arrow-left me-1"></i>Volver</a>'
             . ' &nbsp;&middot;&nbsp; Filtrados %s %s, del %s al %s.',
-            htmlspecialchars($this->generateUrl('dashboard', $back), ENT_QUOTES, 'UTF-8'),
+            htmlspecialchars($this->generateUrl($backRoute, $back), ENT_QUOTES, 'UTF-8'),
             $budget->isExpense() ? 'gastos' : 'ingresos',
             $budget->isAccountWide()
                 ? 'de toda la cuenta'
@@ -338,6 +423,49 @@ class BudgetController extends AbstractController
     }
 
     // ── Privado ──────────────────────────────────────────────────────────────
+
+    /** Un presupuesto eliminado (borrado lógico) no existe para la app: 404, como uno que no existiera. */
+    private function visible(Budget $budget): void
+    {
+        if ($budget->isDeleted()) {
+            throw $this->createNotFoundException('Presupuesto no encontrado');
+        }
+    }
+
+    /**
+     * Periodo que se mira en la tabla y el detalle: ?year y ?month, como en el
+     * dashboard, pero por defecto el año en curso entero (month 0).
+     *
+     * @return array{0: int, 1: int} año y mes (0 = año completo)
+     */
+    private function viewPeriod(Request $request, \DateTimeImmutable $today): array
+    {
+        $year = $request->query->getInt('year', (int) $today->format('Y'));
+        $month = $request->query->getInt('month', 0);
+
+        return [
+            $year >= 1970 && $year <= 2999 ? $year : (int) $today->format('Y'),
+            $month >= 1 && $month <= 12 ? $month : 0,
+        ];
+    }
+
+    /**
+     * Vuelta tras finalizar o eliminar: a la tabla tal y como estaba (periodo,
+     * filtros y página), que es la página desde la que se envían, tanto en una
+     * fila como en el modal. Solo se fía de un Referer de esa misma página; si
+     * no, a la tabla de la cuenta.
+     */
+    private function back(Request $request, Account $account): Response
+    {
+        $referer = parse_url((string) $request->headers->get('referer'));
+        if (\is_array($referer)
+            && ($referer['host'] ?? null) === $request->getHost()
+            && ($referer['path'] ?? null) === $this->generateUrl('budget_index')) {
+            return $this->redirect($referer['path'] . (isset($referer['query']) ? '?' . $referer['query'] : ''));
+        }
+
+        return $this->redirectToRoute('budget_index', ['account' => $account->getId()]);
+    }
 
     /** @param array<string, mixed> $options */
     private function amountForm(Budget $budget, \DateTimeImmutable $today, array $options = []): FormInterface

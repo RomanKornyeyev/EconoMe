@@ -335,21 +335,23 @@ class BudgetLabelsTest extends TestCase
         $this->assertSame('activos', $this->labels->kpi(self::panel('future', false, 'diciembre 2026', [$pending, $pending]))['unit']);
     }
 
-    // ── Página ────────────────────────────────────────────────────────────
+    // ── Detalle ───────────────────────────────────────────────────────────
 
-    public function testEtiquetaDeProgresoDeLaPagina(): void
+    public function testResultadoDeCadaPeriodoEnElDetalle(): void
     {
-        $expense = $this->budget();
-        $income = $this->budget(Budget::TYPE_INCOME);
+        $expense = $this->summary($this->budget(), BudgetOutcome::PartlyMet, 1, 2);
+        $income = $this->summary($this->budget(Budget::TYPE_INCOME), BudgetOutcome::PartlyMet, 1, 2);
+        $segment = fn (string $state, string $spent, ?BudgetOutcome $outcome = null)
+            => ['period' => self::period('2026-10-01'), 'state' => $state, 'spent' => $spent, 'limit' => '500.00', 'outcome' => $outcome];
 
-        $this->assertSame('Empieza en dic 2026', $this->labels->progressLabel($this->row($expense, BudgetOutcome::Pending, ['period' => self::period('2026-12-01')])));
-        $this->assertSame('105 % · excedido', $this->labels->progressLabel($this->row($expense, BudgetOutcome::Over, ['spent' => '526.00'])));
-        $this->assertSame('110 % · excedido', $this->labels->progressLabel($this->row($expense, BudgetOutcome::Exceeded, ['spent' => '550.00'])));
-        $this->assertSame('91 % · cerca', $this->labels->progressLabel($this->row($expense, BudgetOutcome::Near, ['spent' => '455.00'])));
-        $this->assertSame('60 % · vas rápido', $this->labels->progressLabel($this->row($expense, BudgetOutcome::Fast, ['spent' => '300.00'])));
-        $this->assertSame('40 %', $this->labels->progressLabel($this->row($expense, BudgetOutcome::OnTrack, ['spent' => '200.00'])));
-        $this->assertSame('115 % · alcanzada', $this->labels->progressLabel($this->row($income, BudgetOutcome::GoalReached, ['spent' => '575.00'])));
-        $this->assertSame('19 %', $this->labels->progressLabel($this->row($income, BudgetOutcome::GoalPending, ['spent' => '95.00'])));
+        $this->assertSame(['label' => 'Cumplido', 'tone' => 'success'], $this->labels->periodResult($expense, $segment('met', '480.00')));
+        $this->assertSame(['label' => '+90 €', 'tone' => 'danger'], $this->labels->periodResult($expense, $segment('failed', '590.00')));
+        $this->assertSame(['label' => 'Vas rápido', 'tone' => 'warning'], $this->labels->periodResult($expense, $segment('open', '300.00', BudgetOutcome::Fast)), 'el en curso: cómo va');
+
+        $this->assertSame(['label' => 'Alcanzada', 'tone' => 'success'], $this->labels->periodResult($income, $segment('met', '500.00')));
+        $this->assertSame(['label' => '+70 €', 'tone' => 'success'], $this->labels->periodResult($income, $segment('met', '570.00')), 'meta superada: el excedente');
+        $this->assertSame(['label' => 'Faltaron 200 €', 'tone' => 'danger'], $this->labels->periodResult($income, $segment('failed', '300.00')));
+        $this->assertSame(['label' => 'Por venir', 'tone' => 'secondary'], $this->labels->periodResult($income, $segment('future', '0.00')));
     }
 
     // ── «Qué va a pasar» ──────────────────────────────────────────────────
