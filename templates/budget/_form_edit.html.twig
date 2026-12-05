@@ -1,6 +1,8 @@
 {#
-  Partial AJAX: cambiar el importe de un presupuesto (modal). Devuelve el
-  contenido entero del modal: cabecera, formulario, historial de importes y pie.
+  Partial AJAX: editar un presupuesto (modal): cambiar el importe y, si tiene
+  fin y aún no ha terminado, quitárselo (deshacer finalizar). Devuelve el
+  contenido entero del modal: cabecera, formulario, historial de importes, fin
+  y pie.
 
   Los tres alcances (solo un periodo, desde un periodo, todo el historial) y su
   resumen «Qué va a pasar», que budget-modal pide al servidor al escribir
@@ -16,6 +18,7 @@
     - editable:  primer periodo editable (el en curso, o el inicial si aún no ha empezado)
     - amountNow: su importe
     - changes:   AmountSchedule::changes()
+    - removeEndError: (opcional) por qué no se pudo quitar el fin
 #}
 {% import 'budget/_macros.html.twig' as bm %}
 {% set currency = budget.account.currency %}
@@ -27,7 +30,7 @@
 } %}
 
 <div class="modal-header px-4">
-    <h5 class="modal-title fs-6 fw-semibold" id="budgetModalLabel">Cambiar importe</h5>
+    <h5 class="modal-title fs-6 fw-semibold" id="budgetModalLabel">Editar presupuesto</h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
 </div>
 
@@ -93,6 +96,26 @@
     <div class="small fw-semibold mb-2">Historial de importes</div>
     {% include 'budget/_amount_history.html.twig' with {budget: budget, changes: changes, current: current, removable: true} only %}
     <p class="small text-body-secondary mb-0">Se puede quitar un cambio del periodo en curso o posterior. Los anteriores solo se corrigen con «Todo el historial».</p>
+
+    {# Fin: mientras no haya terminado, se puede quitar (deshacer finalizar).
+       Uno ya terminado no llega aquí: para volver a usarlo, «Crear uno igual». #}
+    {% if budget.lastPeriod is not null and budget.lastPeriod.compare(current) >= 0 %}
+        <div class="small fw-semibold mt-3 mb-2">Fin</div>
+        <div class="d-flex flex-wrap align-items-center gap-2 rounded-3 bg-body-secondary px-3 py-2">
+            <div class="small flex-grow-1">Deja de contar después de {{ budget.lastPeriod.labelWithArticle }}.</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary py-0"
+                    data-action="budget-modal#post"
+                    data-budget-modal-url-param="{{ path('budget_remove_end', {id: budget.id}) }}"
+                    data-budget-modal-token-param="{{ csrf_token('budget_remove_end' ~ budget.id) }}">
+                Quitar el fin
+            </button>
+        </div>
+        {% if removeEndError ?? null %}
+            <p class="small text-danger mt-2 mb-0" role="alert">{{ removeEndError }}</p>
+        {% else %}
+            <p class="small text-body-secondary mt-2 mb-0">Sin fin, sigue contando con su último importe.</p>
+        {% endif %}
+    {% endif %}
 </div>
 
 {% embed 'budget/_modal_footer.html.twig' with {budget: budget, current: current} only %}

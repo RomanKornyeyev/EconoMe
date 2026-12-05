@@ -25,7 +25,7 @@
             {% if removable and change.isRemovable(current) %}
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0"
                         aria-label="Quitar el cambio: {{ change.label }}"
-                        data-action="budget-modal#removeChange"
+                        data-action="budget-modal#post"
                         data-budget-modal-url-param="{{ path('budget_change_remove', {id: budget.id, key: change.from.key}) }}"
                         data-budget-modal-token-param="{{ csrf_token('budget_change' ~ budget.id) }}">
                     Quitar

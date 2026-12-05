@@ -160,4 +160,26 @@ class BudgetEditor
 
         return true;
     }
+
+    /**
+     * Quita el fin de un presupuesto que aún no ha terminado (deshacer
+     * finalizar): vuelve a no tener fin y sigue con su último importe.
+     *
+     * Sin fin, su vigencia crece hasta siempre: si choca con otro igual que
+     * empieza después (el «Crear uno igual» de tras finalizarlo), no se toca y se
+     * devuelve ese otro. Null si se ha quitado.
+     */
+    public function removeEnd(Budget $budget): ?Budget
+    {
+        $clash = $this->budgets->findOverlapping(
+            $budget->getAccount(), $budget->getType(), $budget->getFrequency(), $budget->getCategory(),
+            $budget->firstPeriod(), null, $budget,
+        )[0] ?? null;
+
+        if ($clash === null) {
+            $budget->applySchedule($budget->getSchedule()->withoutEnd());
+        }
+
+        return $clash;
+    }
 }

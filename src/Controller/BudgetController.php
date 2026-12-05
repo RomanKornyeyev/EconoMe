@@ -333,6 +333,49 @@ class BudgetController extends AbstractController
         return $this->redirectToRoute('budget_index', ['account' => $budget->getAccount()->getId()]);
     }
 
+    /**
+     * Quitar el fin de uno que aún no ha terminado (deshacer finalizar), desde
+     * el modal de edición. Si chocaría con otro igual que empieza después, no se
+     * quita y el modal lo explica.
+     */
+    #[Route('/{id}/remove-end', name: 'remove_end', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function removeEnd(Budget $budget, Request $request): Response
+    {
+        $this->visible($budget);
+        $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $budget->getAccount());
+        $today = new \DateTimeImmutable('today');
+
+        $error = null;
+        if ($this->isCsrfTokenValid('budget_remove_end' . $budget->getId(), $request->request->getString('_token'))
+            && $budget->lastPeriod() !== null && !$budget->hasEnded($today)) {
+            $clash = $this->editor->removeEnd($budget);
+            if ($clash === null) {
+                $this->em->flush();
+                $this->addFlash('success', sprintf('Presupuesto «%s»: ya no tiene fin.', $budget->getName()));
+            } else {
+                $error = sprintf('No se puede quitar el fin: se solaparía con tu %s, que empieza en %s.', $this->describe($clash), $clash->firstPeriod()->label());
+            }
+        }
+
+        if ($request->isXmlHttpRequest()) {
+            $form = $this->amountForm($budget, $today);
+
+            return new JsonResponse([
+                'ok'   => true,
+                'body' => $this->renderView('budget/_form_edit.html.twig', $this->editView($budget, $today) + [
+                    'form'           => $form->createView(),
+                    'removeEndError' => $error,
+                ]),
+            ]);
+        }
+
+        if ($error !== null) {
+            $this->addFlash('error', $error);
+        }
+
+        return $this->back($request, $budget->getAccount());
+    }
+
     // ── Finalizar y eliminar ────────────────────────────────────────────────
 
     #[Route('/{id}/finalize', name: 'finalize', methods: ['POST'], requirements: ['id' => '\d+'])]
@@ -532,6 +575,12 @@ class BudgetController extends AbstractController
         return $this->redirectToRoute('budget_index', ['account' => $account->getId()]);
     }
 
+    /** «límite mensual para Ocio», «meta semanal de toda la cuenta»: el otro de un solapamiento. */
+    private function describe(Budget $budget): string
+    {
+        return mb_strtolower($budget->getKindLabel()) . ($budget->isAccountWide() ? ' de toda la cuenta' : ' para ' . $budget->getName());
+    }
+
     /**
      * Por qué no se puede crear: con qué presupuesto se solapa y cómo evitarlo.
      * Si el nuevo empieza antes (rellenar el pasado), terminando antes de que
@@ -539,7 +588,7 @@ class BudgetController extends AbstractController
      */
     private function clashMessage(Budget $clash, BudgetPeriod $first): string
     {
-        $what = mb_strtolower($clash->getKindLabel()) . ($clash->isAccountWide() ? ' de toda la cuenta' : ' para ' . $clash->getName());
+        $what = $this->describe($clash);
         $last = $clash->lastPeriod();
 
         if ($first->compare($clash->firstPeriod()) < 0) {

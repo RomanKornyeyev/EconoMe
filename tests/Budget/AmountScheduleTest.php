@@ -170,6 +170,18 @@ class AmountScheduleTest extends TestCase
         $this->assertNull($schedule->amountAt(self::month('2026-12-01')), 'después del fin no hay límite');
     }
 
+    public function testQuitarElFinSigueConElUltimoImporte(): void
+    {
+        $schedule = self::alimentacion()->endingAt(self::month('2026-11-01'))->withoutEnd();
+
+        $this->assertNull($schedule->last);
+        $this->assertSame(['2026-01-01' => '400.00', '2026-07-01' => '420.00'], $schedule->steps());
+        $this->assertSame('420.00', $schedule->amountAt(self::month('2027-05-01')), 'sigue con el último tramo');
+
+        $back = self::restaurantes()->endingAt(self::month('2026-11-01'))->withoutEnd();
+        $this->assertSame(['2026-01-01' => '80.00'], $back->steps(), 'lo que finalizar descartó no vuelve');
+    }
+
     public function testCambioPuntualYProximoCambio(): void
     {
         $schedule = self::restaurantes();

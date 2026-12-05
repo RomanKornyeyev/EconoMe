@@ -8,7 +8,7 @@
       vista.
     - El periodo que se mira en la tabla («2026», «noviembre 2026»): su barra o
       su tira, como en la tabla, y con tira el desglose periodo a periodo.
-    - Historial de importes, solo lectura (para cambiarlo, «Cambiar importe»).
+    - Historial de importes, solo lectura (para cambiarlo, «Editar»).
   El pie, con finalizar y eliminar, es el del cambio de importe
   (budget/_modal_footer.html.twig).
 
@@ -127,7 +127,7 @@
                 <button type="button" class="btn btn-primary ms-auto"
                         data-action="budget-modal#open"
                         data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}">
-                    <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Cambiar importe
+                    <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Editar
                 </button>
             {% endif %}
         {% endblock %}

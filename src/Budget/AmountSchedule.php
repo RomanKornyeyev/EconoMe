@@ -131,6 +131,15 @@ final class AmountSchedule
         return new self($this->first, $last, $this->steps);
     }
 
+    /**
+     * El mismo horario sin fin (quitar el fin, deshacer finalizar): sigue con el
+     * importe de su último tramo. Lo que finalizar descartó no vuelve.
+     */
+    public function withoutEnd(): self
+    {
+        return new self($this->first, null, $this->steps);
+    }
+
     // ── Historial de cambios ──────────────────────────────────────────────
 
     /**

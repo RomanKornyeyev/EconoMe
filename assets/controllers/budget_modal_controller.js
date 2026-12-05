@@ -23,8 +23,9 @@ const PREVIEW_DELAY = 250;
  * En el cambio de importe, además:
  *   · «Qué va a pasar» se pide al servidor (budget_preview) al escribir o al
  *     cambiar el alcance o el periodo: la lógica de tramos vive solo en PHP;
- *   · «Quitar» un cambio del historial se guarda al momento y repinta el modal.
- *     Como la lista de detrás queda obsoleta, la página se recarga al cerrar;
+ *   · «Quitar» un cambio del historial y «Quitar el fin» se guardan al momento y
+ *     repintan el modal (post). Como la tabla de detrás queda obsoleta, la página
+ *     se recarga al cerrar;
  *   · finalizar y eliminar se confirman en el propio pie (showPane): Bootstrap no
  *     apila modales, así que no se puede abrir #confirm-modal encima.
  *
@@ -39,7 +40,7 @@ export default class extends Controller {
   #seq = 0;         // invalida una carga en vuelo si se pide otra antes
   #previewSeq = 0;  // ídem para el resumen
   #previewTimer = null;
-  #dirty = false;   // algo se guardó sin recargar (Quitar): recargar al cerrar
+  #dirty = false;   // algo se guardó sin recargar (post): recargar al cerrar
 
   connect() {
     this.modalTarget.addEventListener('hidden.bs.modal', this.#onHidden);
@@ -164,8 +165,11 @@ export default class extends Controller {
     this.#previewTimer = setTimeout(() => this.#loadPreview(form), PREVIEW_DELAY);
   }
 
-  /** Quitar un cambio del historial: se guarda ya y se repinta el modal. */
-  async removeChange({ params }) {
+  /**
+   * Acción del modal de edición que se guarda al momento y lo repinta: quitar un
+   * cambio del historial o quitar el fin. El servidor devuelve el modal entero.
+   */
+  async post({ params }) {
     const body = new FormData();
     body.append('_token', params.token);
 
