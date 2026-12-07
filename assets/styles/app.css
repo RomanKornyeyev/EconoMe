@@ -704,11 +704,21 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
    Antes, el gris de texto secundario (al 75 %): demasiado vivo. */
 .budget-strip__seg--open   { --budget-stripe: rgba(var(--bs-emphasis-color-rgb), .3); }
 
-/* Sin presupuesto (fuera de su vigencia): hueco, solo el contorno, para no
-   confundirlo con el gris lleno de «por venir». */
+/* Sin presupuesto (fuera de su vigencia): hueco, solo una línea fina centrada
+   (la línea de tiempo sigue, pero sin nada que medir), para no confundirlo con
+   el gris lleno de «por venir». La misma línea hace de muestra en la leyenda. */
 .budget-strip__seg--none {
     background-color: transparent;
-    box-shadow: inset 0 0 0 1px var(--bs-border-color);
+}
+
+.budget-strip__seg--none::before {
+    content: "";
+    position: absolute;
+    top: calc(50% - .5px);
+    right: 0;
+    left: 0;
+    height: 1px;
+    background-color: var(--bs-border-color);
 }
 
 /* Leyenda de las tiras, en la cabecera de la vista de año. */
