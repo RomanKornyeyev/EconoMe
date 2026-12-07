@@ -118,20 +118,30 @@
 {%- endmacro %}
 
 {# Próximo cambio de importe, o aviso de que el periodo en curso es especial.
-   Vacío si no hay ninguno. #}
-{% macro next_change(budget, today) -%}
+   Vacío si no hay ninguno. En una línea («Sube a 1.800,00 € en ene 2027»,
+   «150,00 € solo en mar 2027») o, con split, en dos para la columna estrecha de
+   la tabla: el importe arriba y debajo cuándo, «desde» si se queda o «en» si
+   es solo ese periodo («Sube a 250,00 €» / «desde ene 2027»). #}
+{% macro next_change(budget, today, split = false) -%}
     {%- set schedule = budget.schedule -%}
     {%- set current = budget.periodAt(today) -%}
     {%- set currency = budget.account.currency -%}
     {%- set once = schedule.onceChangeAt(current) -%}
-    {%- if once -%}
-        Especial {{ budget.frequency.current }}: normalmente {{ once.baseAmount|money(currency) }}
-    {%- else -%}
-        {%- set next = schedule.upcomingChange(current) -%}
-        {%- if next and next.once -%}
-            {{ next.amount|money(currency) }} solo en {{ next.from.shortLabel }}
+    {%- set next = once ? null : schedule.upcomingChange(current) -%}
+    {%- set up = next and next.amount > schedule.amountAt(next.from.previous) -%}
+    {%- if split -%}
+        {%- if once -%}
+            <span class="d-block">Especial {{ budget.frequency.current }}:</span>
+            <span class="d-block">normalmente {{ once.baseAmount|money(currency) }}</span>
         {%- elseif next -%}
-            {{ next.amount > schedule.amountAt(next.from.previous) ? 'Sube' : 'Baja' }} a {{ next.amount|money(currency) }} en {{ next.from.shortLabel }}
+            <span class="d-block">{{ up ? 'Sube' : 'Baja' }} a {{ next.amount|money(currency) }}</span>
+            <span class="d-block">{{ next.once ? 'en' : 'desde' }} {{ next.from.shortLabel }}</span>
         {%- endif -%}
+    {%- elseif once -%}
+        Especial {{ budget.frequency.current }}: normalmente {{ once.baseAmount|money(currency) }}
+    {%- elseif next and next.once -%}
+        {{ next.amount|money(currency) }} solo en {{ next.from.shortLabel }}
+    {%- elseif next -%}
+        {{ up ? 'Sube' : 'Baja' }} a {{ next.amount|money(currency) }} en {{ next.from.shortLabel }}
     {%- endif -%}
 {%- endmacro %}

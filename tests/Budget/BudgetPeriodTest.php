@@ -152,4 +152,33 @@ class BudgetPeriodTest extends TestCase
         $this->assertSame('en oct–dic', BudgetPeriod::containing(Frequency::Quarterly, self::day('2026-11-11'))->inLabel());
         $this->assertSame('en 2026', BudgetPeriod::containing(Frequency::Yearly, self::day('2026-11-11'))->inLabel());
     }
+
+    /** @return iterable<string, array{Frequency, string, ?string, string}> */
+    public static function spans(): iterable
+    {
+        yield 'sin fin'                       => [Frequency::Monthly, '2026-11-01', null, 'desde nov 2026'];
+        yield 'un solo periodo'               => [Frequency::Monthly, '2026-12-01', '2026-12-01', 'solo dic 2026'];
+        yield 'meses del mismo año'           => [Frequency::Monthly, '2026-11-01', '2026-12-01', 'nov–dic 2026'];
+        yield 'meses de dos años'             => [Frequency::Monthly, '2026-11-01', '2027-02-01', 'nov 2026 – feb 2027'];
+        yield 'trimestral sin fin'            => [Frequency::Quarterly, '2026-01-01', null, 'desde ene–mar 2026'];
+        yield 'trimestres: del primer mes al último' => [Frequency::Quarterly, '2026-01-01', '2026-07-01', 'ene–sep 2026'];
+        yield 'trimestres de dos años'        => [Frequency::Quarterly, '2026-10-01', '2027-01-01', 'oct 2026 – mar 2027'];
+        yield 'un solo trimestre'             => [Frequency::Quarterly, '2026-04-01', '2026-04-01', 'solo abr–jun 2026'];
+        yield 'semestres'                     => [Frequency::Semiannual, '2026-01-01', '2026-07-01', 'ene–dic 2026'];
+        yield 'años'                          => [Frequency::Yearly, '2026-01-01', '2028-01-01', '2026–2028'];
+        yield 'semanal sin fin: el lunes'     => [Frequency::Weekly, '2026-01-07', null, 'desde 5 ene 2026'];
+        yield 'semanas del mismo mes'         => [Frequency::Weekly, '2026-11-02', '2026-11-23', '2–29 nov 2026'];
+        yield 'semanas: hasta el domingo'     => [Frequency::Weekly, '2026-11-02', '2026-12-21', '2 nov – 27 dic 2026'];
+        yield 'semanas que cruzan de año'     => [Frequency::Weekly, '2026-11-02', '2026-12-28', '2 nov 2026 – 3 ene 2027'];
+        yield 'una sola semana'               => [Frequency::Weekly, '2026-12-28', '2026-12-28', 'solo sem. del 28 dic 2026'];
+    }
+
+    #[DataProvider('spans')]
+    public function testEtiquetaDeVigencia(Frequency $frequency, string $first, ?string $last, string $expected): void
+    {
+        $period = BudgetPeriod::containing($frequency, self::day($first));
+        $end = $last === null ? null : BudgetPeriod::containing($frequency, self::day($last));
+
+        $this->assertSame($expected, $period->spanLabel($end));
+    }
 }

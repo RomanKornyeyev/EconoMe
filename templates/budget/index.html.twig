@@ -185,6 +185,8 @@
                 <thead style="--bs-table-bg: var(--bs-tertiary-bg);">
                     <tr>
                         <th class="text-muted small text-uppercase fw-normal">Presupuesto</th>
+                        <th class="text-muted small text-uppercase fw-normal">Frecuencia</th>
+                        <th class="text-muted small text-uppercase fw-normal">Situación</th>
                         <th class="text-muted small text-uppercase fw-normal text-end">Importe</th>
                         <th class="text-muted small text-uppercase fw-normal budget-table__bar">Progreso</th>
                         <th><span class="visually-hidden">Cifra del periodo</span></th>
@@ -199,23 +201,32 @@
                         {% if budget.type != group %}
                             {% set group = budget.type %}
                             <tr class="budget-group-row">
-                                <th colspan="6" scope="colgroup"><span class="budget-group__title">{{ bm.group_title(budget) }}</span></th>
+                                <th colspan="8" scope="colgroup"><span class="budget-group__title">{{ bm.group_title(budget) }}</span></th>
                             </tr>
                         {% endif %}
                         {% set showUrl = path('budget_show', {id: budget.id, year: year, month: month}) %}
-                        {% set next = bm.next_change(budget, today)|trim %}
+                        {% set next = bm.next_change(budget, today, true) %}
                         {% set status = budget_labels.status(row) %}
                         {% set amount = budget_labels.amount(row) %}
                         {% set tone = row.outcome.tone %}
                         <tr class="budget-table__row" data-action="click->budget-modal#openRow" data-budget-modal-url-param="{{ showUrl }}">
                             <td class="min-w-0">
                                 <div class="d-flex align-items-center gap-2 fw-semibold">{{ bm.dot(budget) }}<span class="text-break">{{ budget.name }}</span></div>
-                                <div class="small text-body-secondary">{{ budget.kindLabel }} · {{ bm.scope_line(budget, today)|lower }}</div>
+                                {# La vigencia en corto, para que quepa en una línea: el tipo ya
+                                   lo dice el grupo, la frecuencia va en su columna y el ámbito
+                                   solo se nombra si es toda la cuenta. #}
+                                <div class="small text-body-secondary">
+                                    {{- budget.accountWide ? 'toda la cuenta · ' }}{{ budget.firstPeriod.spanLabel(budget.lastPeriod) -}}
+                                </div>
                             </td>
+                            <td class="small">{{ budget.frequency.label }}</td>
+                            <td class="small">{{ _self.situation(budget, today) }}</td>
                             <td class="text-end text-nowrap">
                                 {{ budget.schedule.amountAt(budget.referencePeriod(today))|money(currency) }}
-                                {% if next %}
-                                    <div class="small text-info-emphasis"><i class="fa-regular fa-calendar me-1" aria-hidden="true"></i>{{ next }}</div>
+                                {# Lo que devuelve la macro es HTML: no pasarlo por trim, que lo
+                                   convierte en texto y se escaparía. #}
+                                {% if next|trim is not empty %}
+                                    <div class="small text-info-emphasis">{{ next }}</div>
                                 {% endif %}
                             </td>
                             <td class="budget-table__bar">
@@ -315,6 +326,19 @@
 </div> {# /budget-modal #}
 {% endif %}
 {% endblock %}
+
+{# Situación de una fila de la tabla, hoy: vigente, por empezar o finalizado;
+   los mismos tres que el filtro «Situación». Sin fechas: la vigencia ya va
+   bajo el nombre. #}
+{% macro situation(budget, today) %}
+    {% if budget.isUpcoming(today) %}
+        <div class="text-nowrap text-info-emphasis"><i class="fa-solid fa-clock me-1" aria-hidden="true"></i>Por empezar</div>
+    {% elseif budget.hasEnded(today) %}
+        <div class="text-nowrap text-body-secondary"><i class="fa-solid fa-flag-checkered me-1" aria-hidden="true"></i>Finalizado</div>
+    {% else %}
+        <div class="text-nowrap"><i class="fa-solid fa-circle-play text-body-secondary me-1" aria-hidden="true"></i>Vigente</div>
+    {% endif %}
+{% endmacro %}
 
 {# Acciones de una fila de la tabla: ver el detalle y, si puede editar, cambiar
    el importe (o «Crear uno igual» si ya terminó), finalizar y eliminar.

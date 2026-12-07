@@ -172,7 +172,7 @@ final class BudgetPeriod
     public function label(): string
     {
         return match ($this->frequency) {
-            Frequency::Weekly  => 'semana del ' . $this->dayMonth($this->start) . ' ' . $this->start->format('Y'),
+            Frequency::Weekly  => 'semana del ' . $this->dayMonthYear($this->start),
             Frequency::Monthly => self::MONTHS[$this->monthIndex()] . ' ' . $this->start->format('Y'),
             default            => $this->shortLabel(),
         };
@@ -184,8 +184,8 @@ final class BudgetPeriod
         $year = $this->start->format('Y');
 
         return match ($this->frequency) {
-            Frequency::Weekly     => 'sem. del ' . $this->dayMonth($this->start) . ' ' . $year,
-            Frequency::Monthly    => self::MONTHS_SHORT[$this->monthIndex()] . ' ' . $year,
+            Frequency::Weekly     => 'sem. del ' . $this->dayMonthYear($this->start),
+            Frequency::Monthly    => self::monthYear($this->start),
             Frequency::Quarterly  => ['ene–mar', 'abr–jun', 'jul–sep', 'oct–dic'][intdiv($this->monthIndex(), 3)] . ' ' . $year,
             Frequency::Semiannual => ($this->monthIndex() < 6 ? 'ene–jun' : 'jul–dic') . ' ' . $year,
             default               => $year,
@@ -235,6 +235,39 @@ final class BudgetPeriod
             : $this->dayMonth($this->start) . ' – ' . $this->dayMonth($this->end);
     }
 
+    /**
+     * Vigencia de un presupuesto que va de este periodo a `last` (null: sin fin),
+     * en corto para la tabla de presupuestos: «desde nov 2026», «solo dic 2026»,
+     * «nov–dic 2026», «nov 2026 – feb 2027», «ene–sep 2026» (tres trimestres),
+     * «2026–2028». Los rangos van del primer mes al último; las semanas, por
+     * días: «desde 5 ene 2026», «2 nov – 27 dic 2026».
+     */
+    public function spanLabel(?self $last): string
+    {
+        if ($last === null) {
+            return 'desde ' . ($this->frequency === Frequency::Weekly ? $this->dayMonthYear($this->start) : $this->shortLabel());
+        }
+        if ($last->equals($this)) {
+            return 'solo ' . $this->shortLabel();
+        }
+
+        $from = $this->start;
+        $to = $last->end;
+        $year = $to->format('Y');
+        if ($from->format('Y') !== $year) {
+            return match ($this->frequency) {
+                Frequency::Yearly => $from->format('Y') . '–' . $year,
+                Frequency::Weekly => $this->dayMonthYear($from) . ' – ' . $this->dayMonthYear($to),
+                default           => self::monthYear($from) . ' – ' . self::monthYear($to),
+            };
+        }
+
+        return match ($this->frequency) {
+            Frequency::Weekly => ($from->format('n') === $to->format('n') ? $from->format('j') . '–' : $this->dayMonth($from) . ' – ') . $this->dayMonthYear($to),
+            default           => self::MONTHS_SHORT[(int) $from->format('n') - 1] . '–' . self::monthYear($to),
+        };
+    }
+
     private function monthIndex(): int
     {
         return (int) $this->start->format('n') - 1;
@@ -243,6 +276,18 @@ final class BudgetPeriod
     private function dayMonth(\DateTimeImmutable $date): string
     {
         return $date->format('j') . ' ' . self::MONTHS_SHORT[(int) $date->format('n') - 1];
+    }
+
+    /** «5 ene 2026». */
+    private function dayMonthYear(\DateTimeImmutable $date): string
+    {
+        return $this->dayMonth($date) . ' ' . $date->format('Y');
+    }
+
+    /** «ene 2026». */
+    private static function monthYear(\DateTimeImmutable $date): string
+    {
+        return self::MONTHS_SHORT[(int) $date->format('n') - 1] . ' ' . $date->format('Y');
     }
 
     /** El inicio de periodo n posiciones más allá. Seguro: los inicios son día 1 (o lunes). */
