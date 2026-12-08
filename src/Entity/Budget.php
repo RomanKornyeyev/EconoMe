@@ -18,10 +18,11 @@ use Doctrine\ORM\Mapping as ORM;
  * - Ámbito: una categoría o, con `category` a null, toda la cuenta.
  * - Vigencia: del periodo de `startDate` al de `endDate` (null = sin fin). Las
  *   dos fechas están alineadas a periodos: primer día del inicial y último del
- *   final.
+ *   final. Se pueden cambiar (AmountSchedule::withValidity()); para dejar de
+ *   usarlo se le pone fin.
  * - Importe: no es un campo, son los tramos de `amounts` (ver AmountSchedule).
  * - Tipo, ámbito y frecuencia no cambian tras crearlo: cambiarían el significado
- *   del historial. Para eso se finaliza y se crea otro.
+ *   del historial. Para eso se le pone fin y se crea otro.
  * - Sin nombre propio: el de su categoría, o «Gasto total» / «Ingresos totales».
  * - Eliminar es un borrado lógico (`deletedAt`), como en Account: desaparece de
  *   todo (BudgetRepository lo filtra y el controlador da 404), pero queda en la

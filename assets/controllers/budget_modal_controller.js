@@ -7,7 +7,7 @@ const SPINNER = '<div class="modal-body p-5 text-center"><span class="spinner-bo
 const PREVIEW_DELAY = 250;
 
 /**
- * Modal de la página de presupuestos: detalle, alta y cambio de importe.
+ * Modal de la página de presupuestos: detalle, alta y edición (fechas e importe).
  *
  * Un único #budgetModal cuyo contenido entero (cabecera incluida) pinta el
  * servidor: GET con XHR a budget_show, budget_new o budget_edit, que responden
@@ -20,14 +20,17 @@ const PREVIEW_DELAY = 250;
  * Al guardar no se pinta nada: el servidor deja el flash y se recarga la página.
  * Un 422 devuelve el formulario con sus errores.
  *
- * En el cambio de importe, además:
+ * En la edición, además:
  *   · «Qué va a pasar» se pide al servidor (budget_preview) al escribir o al
- *     cambiar el alcance o el periodo: la lógica de tramos vive solo en PHP;
- *   · «Quitar» un cambio del historial y «Quitar el fin» se guardan al momento y
- *     repintan el modal (post). Como la tabla de detrás queda obsoleta, la página
- *     se recarga al cerrar;
- *   · finalizar y eliminar se confirman en el propio pie (showPane): Bootstrap no
- *     apila modales, así que no se puede abrir #confirm-modal encima.
+ *     cambiar las fechas, el alcance o el periodo: la lógica de tramos vive solo
+ *     en PHP;
+ *   · al cambiar las fechas se desactivan los periodos de «solo» y «desde» que
+ *     quedan fuera (syncPeriods);
+ *   · «Quitar» un cambio del historial se guarda al momento y repinta el modal
+ *     (post). Como la tabla de detrás queda obsoleta, la página se recarga al
+ *     cerrar;
+ *   · eliminar se confirma en el propio pie (showPane): Bootstrap no apila
+ *     modales, así que no se puede abrir #confirm-modal encima.
  *
  * No hay vista de página completa. Si falla la carga se avisa dentro del modal;
  * si falla el envío, se rescata con un envío nativo, que el servidor resuelve
@@ -74,7 +77,7 @@ export default class extends Controller {
     this.open({ params: event.params });
   }
 
-  /** Envío del formulario del modal (alta o cambio de importe). */
+  /** Envío del formulario del modal (alta o edición). */
   async submit(event) {
     event.preventDefault();
     const form = event.target;
@@ -143,7 +146,29 @@ export default class extends Controller {
     event.target.dataset.budgetAnchor = event.target.selectedOptions[0]?.dataset.anchor ?? '';
   }
 
-  // ── Cambio de importe ─────────────────────────────────────────────────
+  // ── Edición ───────────────────────────────────────────────────────────
+
+  /**
+   * Fechas: el periodo de «solo» y «desde» tiene que caer dentro, así que se
+   * desactivan los de fuera y, si el elegido queda fuera, se pasa al primero que
+   * vale. Todos son claves 'Y-m-d' de la misma frecuencia (el fin, la de su
+   * último periodo): se comparan como cadenas. Lo valida también el servidor.
+   */
+  syncPeriods() {
+    const form = this.contentTarget.querySelector('form[data-budget-preview-url]');
+    const start = form?.querySelector('select[name$="[start]"]')?.value;
+    const period = form?.querySelector('select[name$="[period]"]');
+    if (!start || !period) return;
+
+    const end = form.querySelector('select[name$="[end]"]')?.value ?? '';
+    for (const option of period.options) {
+      option.disabled = option.value < start || (end !== '' && option.value > end);
+    }
+    if (period.selectedOptions[0]?.disabled) {
+      const first = [...period.options].find(option => !option.disabled);
+      if (first) first.selected = true;
+    }
+  }
 
   /** Alcance: «Todo el historial» no lleva periodo; «solo» y «desde» lo rotulan distinto. */
   toggleApply() {
@@ -167,7 +192,7 @@ export default class extends Controller {
 
   /**
    * Acción del modal de edición que se guarda al momento y lo repinta: quitar un
-   * cambio del historial o quitar el fin. El servidor devuelve el modal entero.
+   * cambio del historial. El servidor devuelve el modal entero.
    */
   async post({ params }) {
     const body = new FormData();
@@ -184,7 +209,7 @@ export default class extends Controller {
     }
   }
 
-  /** Pie del modal: acciones, o la confirmación de finalizar o eliminar. */
+  /** Pie del modal: acciones, o la confirmación de eliminar. */
   showPane({ params }) {
     for (const pane of this.contentTarget.querySelectorAll('[data-budget-pane]')) {
       pane.hidden = pane.dataset.budgetPane !== params.pane;
@@ -248,8 +273,10 @@ export default class extends Controller {
   #render(html) {
     this.contentTarget.innerHTML = html;
     this.toggleScope();
-    // Tras un 422 el formulario vuelve con importe: que el resumen lo refleje.
-    if (this.contentTarget.querySelector('form[data-budget-preview-url] input[name$="[amount]"]')?.value) {
+    this.syncPeriods();
+    // Tras un 422 el formulario vuelve con lo que se había puesto (importe o
+    // fechas nuevas): que el resumen lo refleje.
+    if (this.contentTarget.querySelector('form[data-budget-preview-url]')) {
       this.preview();
     }
     if (window.matchMedia('(min-width: 768px)').matches) {

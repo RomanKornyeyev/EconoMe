@@ -17,7 +17,19 @@ solo lo que hay que saber para tocar el código.
   invariantes: es el único sitio que las garantiza), `BudgetEvaluator` (lo llevado
   por periodo y su estado, en una sola consulta por cuenta:
   `TransactionRepository::dailyTotalsByCategory`) y `BudgetEditor` (crear,
-  unicidad, «Qué va a pasar» y finalizar). Tests en `tests/Budget/`.
+  unicidad y editar fechas e importe con su «Qué va a pasar»). Tests en
+  `tests/Budget/`.
+- **Editar fechas e importe va en un solo envío** (`BudgetEditType` →
+  `BudgetEdit`): primero las fechas (`AmountSchedule::withValidity()`) y luego
+  el importe. No hay «Finalizar»: para dejar de usarlo se le pone fin.
+  - Los periodos del importe no se recortan por las fechas guardadas, que
+    pueden cambiar en el mismo envío: `budget-modal#syncPeriods` desactiva los
+    que quedan fuera y el `Callback` del formulario los rechaza.
+  - Ese `Callback` necesita el presupuesto: `constraints` es una opción
+    perezosa que lo lee al resolverse; fuera de esa closure, `Options` ya no se
+    puede consultar.
+  - El resumen de las fechas lo calcula `ValidityChange` (periodos que entran y
+    salen, importe inicial, cambios descartados).
 - **El importe no es un campo de `Budget`**: son las filas de `budget_amount`.
   `Budget::applySchedule()` las sincroniza reutilizando las de la misma fecha,
   porque Doctrine inserta antes de borrar y chocaría con el índice único.

@@ -118,26 +118,36 @@ final class AmountSchedule
         return self::initial($this->first, $this->last, $amount);
     }
 
+    // ── Cambiar la vigencia ───────────────────────────────────────────────
+
     /**
-     * El mismo horario con la vigencia terminando en `last` (finalizar): se
-     * descartan los tramos posteriores.
+     * El mismo horario con otra vigencia, de `first` a `last` (null: sin fin).
+     *
+     *  - Empezar antes: solo se mueve el primer tramo, que se alarga hacia atrás.
+     *    Los demás se quedan como están.
+     *  - Empezar después: se descartan los tramos anteriores al inicio nuevo, y
+     *    el importe que regía en él pasa a ser el inicial.
+     *  - Terminar antes: se descartan los tramos posteriores al fin nuevo.
+     *  - Terminar después, o sin fin: sigue con el importe de su último tramo.
+     *
+     * Lo descartado no vuelve si luego se deshace el cambio de fechas.
      */
-    public function endingAt(BudgetPeriod $last): self
+    public function withValidity(BudgetPeriod $first, ?BudgetPeriod $last): self
     {
-        if ($last->compare($this->first) < 0) {
+        if ($first->frequency !== $this->frequency() || ($last !== null && $last->frequency !== $this->frequency())) {
+            throw new \InvalidArgumentException('La vigencia no es de la frecuencia del presupuesto.');
+        }
+        if ($last !== null && $last->compare($first) < 0) {
             throw new \InvalidArgumentException('El fin no puede ser anterior al inicio.');
         }
 
-        return new self($this->first, $last, $this->steps);
-    }
+        $key = $first->key();
+        $steps = $this->steps;
+        $initial = $this->amountAtKey($key) ?? $steps[$this->first->key()];
+        $steps = array_filter($steps, fn (string $from) => $from > $key, ARRAY_FILTER_USE_KEY);
+        $steps[$key] = $initial;
 
-    /**
-     * El mismo horario sin fin (quitar el fin, deshacer finalizar): sigue con el
-     * importe de su último tramo. Lo que finalizar descartó no vuelve.
-     */
-    public function withoutEnd(): self
-    {
-        return new self($this->first, null, $this->steps);
+        return new self($first, $last, $steps);
     }
 
     // ── Historial de cambios ──────────────────────────────────────────────

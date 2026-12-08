@@ -8,8 +8,8 @@ use App\Enum\Frequency;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Tramos de importe: los tres alcances de edición, quitar cambios, finalizar y
- * las invariantes (claude/presupuestos.md §4.4 y §8).
+ * Tramos de importe: los tres alcances de edición, quitar cambios, cambiar las
+ * fechas y las invariantes (claude/presupuestos.md §4.4, §4.5 y §8).
  */
 class AmountScheduleTest extends TestCase
 {
@@ -162,24 +162,103 @@ class AmountScheduleTest extends TestCase
         $schedule->without($schedule->changes()[0]);
     }
 
-    public function testFinalizarDescartaLosTramosPosteriores(): void
+    /** 100 € desde ene 2026, 120 € desde feb, 150 € desde mar y 180 € desde jul. */
+    private static function escalones(): AmountSchedule
     {
-        $schedule = self::restaurantes()->endingAt(self::month('2026-11-01'));
+        return new AmountSchedule(self::month('2026-01-01'), null, [
+            '2026-01-01' => '100',
+            '2026-02-01' => '120',
+            '2026-03-01' => '150',
+            '2026-07-01' => '180',
+        ]);
+    }
+
+    public function testEmpezarAntesSoloMueveElPrimerImporte(): void
+    {
+        $schedule = self::escalones()->withValidity(self::month('2025-01-01'), null);
+
+        $this->assertSame('2025-01-01', $schedule->first->key());
+        $this->assertSame([
+            '2025-01-01' => '100.00',
+            '2026-02-01' => '120.00',
+            '2026-03-01' => '150.00',
+            '2026-07-01' => '180.00',
+        ], $schedule->steps());
+        $this->assertSame('100.00', $schedule->amountAt(self::month('2025-06-01')), 'el primer importe se alarga hacia atrás');
+    }
+
+    public function testEmpezarDespuesDescartaLosAnterioresYElQueRegiaPasaASerElInicial(): void
+    {
+        $schedule = self::escalones()->withValidity(self::month('2026-06-01'), null);
+
+        $this->assertSame(['2026-06-01' => '150.00', '2026-07-01' => '180.00'], $schedule->steps());
+        $this->assertNull($schedule->amountAt(self::month('2026-05-01')), 'antes del inicio nuevo no cuenta');
+    }
+
+    public function testEmpezarJustoEnUnCambioPuntualLoDejaComoInicial(): void
+    {
+        $schedule = self::restaurantes()->withValidity(self::month('2026-12-01'), null);
+
+        $this->assertSame(['2026-12-01' => '150.00', '2027-01-01' => '80.00'], $schedule->steps());
+    }
+
+    public function testTerminarAntesDescartaLosTramosPosteriores(): void
+    {
+        $schedule = self::restaurantes()->withValidity(self::month('2026-01-01'), self::month('2026-11-01'));
 
         $this->assertSame(['2026-01-01' => '80.00'], $schedule->steps());
         $this->assertNull($schedule->amountAt(self::month('2026-12-01')), 'después del fin no hay límite');
     }
 
-    public function testQuitarElFinSigueConElUltimoImporte(): void
+    public function testTerminarEnUnCambioPuntualPierdeSoloSuVuelta(): void
     {
-        $schedule = self::alimentacion()->endingAt(self::month('2026-11-01'))->withoutEnd();
+        $schedule = self::restaurantes()->withValidity(self::month('2026-01-01'), self::month('2026-12-01'));
+
+        $this->assertSame(['2026-01-01' => '80.00', '2026-12-01' => '150.00'], $schedule->steps());
+        $this->assertSame('150.00', $schedule->amountAt(self::month('2026-12-01')));
+    }
+
+    public function testSinFinSigueConElUltimoImporteYLoDescartadoNoVuelve(): void
+    {
+        $schedule = self::alimentacion()->withValidity(self::month('2026-01-01'), self::month('2026-11-01'))->withValidity(self::month('2026-01-01'), null);
 
         $this->assertNull($schedule->last);
         $this->assertSame(['2026-01-01' => '400.00', '2026-07-01' => '420.00'], $schedule->steps());
         $this->assertSame('420.00', $schedule->amountAt(self::month('2027-05-01')), 'sigue con el último tramo');
 
-        $back = self::restaurantes()->endingAt(self::month('2026-11-01'))->withoutEnd();
-        $this->assertSame(['2026-01-01' => '80.00'], $back->steps(), 'lo que finalizar descartó no vuelve');
+        $back = self::restaurantes()->withValidity(self::month('2026-01-01'), self::month('2026-11-01'))->withValidity(self::month('2026-01-01'), null);
+        $this->assertSame(['2026-01-01' => '80.00'], $back->steps(), 'lo que se descartó al acortar el fin no vuelve');
+    }
+
+    public function testMoverLaVigenciaEnteraDespuesDelFinSigueConElUltimoImporte(): void
+    {
+        $schedule = AmountSchedule::initial(self::month('2026-01-01'), self::month('2026-03-01'), '50')
+            ->applyFrom(self::month('2026-03-01'), '60')
+            ->withValidity(self::month('2026-07-01'), self::month('2026-09-01'));
+
+        $this->assertSame(['2026-07-01' => '60.00'], $schedule->steps());
+    }
+
+    public function testCambiarLasFechasSemanales(): void
+    {
+        $week = BudgetPeriod::containing(Frequency::Weekly, new \DateTimeImmutable('2026-11-02'));
+        $schedule = AmountSchedule::initial($week, null, '40')->applyFrom($week->offset(2), '45')
+            ->withValidity($week->offset(-3), $week->offset(5));
+
+        $this->assertSame([$week->offset(-3)->key() => '40.00', $week->offset(2)->key() => '45.00'], $schedule->steps());
+        $this->assertSame('2026-12-07', $schedule->last->key());
+    }
+
+    public function testRechazaUnFinAnteriorAlInicio(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        self::alimentacion()->withValidity(self::month('2026-05-01'), self::month('2026-04-01'));
+    }
+
+    public function testRechazaFechasDeOtraFrecuencia(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        self::alimentacion()->withValidity(BudgetPeriod::containing(Frequency::Quarterly, new \DateTimeImmutable('2026-01-01')), null);
     }
 
     public function testCambioPuntualYProximoCambio(): void

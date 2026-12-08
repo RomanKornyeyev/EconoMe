@@ -1,24 +1,27 @@
 {#
-  Partial AJAX: editar un presupuesto (modal): cambiar el importe y, si tiene
-  fin y aún no ha terminado, quitárselo (deshacer finalizar). Devuelve el
-  contenido entero del modal: cabecera, formulario, historial de importes, fin
-  y pie.
+  Partial AJAX: editar un presupuesto (modal): sus fechas y su importe, en un
+  solo envío. Devuelve el contenido entero del modal: cabecera, formulario,
+  historial de importes y pie.
 
-  Los tres alcances (solo un periodo, desde un periodo, todo el historial) y su
-  resumen «Qué va a pasar», que budget-modal pide al servidor al escribir
-  (budget_preview). Ver claude/presupuestos.md §4.4.
+  - Fechas: empieza en / termina en, por periodos, como en el alta. Para dejar
+    de usarlo se le pone fin (claude/presupuestos.md §4.5).
+  - Importe: opcional (vacío, solo cambian las fechas), con los tres alcances
+    (solo un periodo, desde un periodo, todo el historial). Ver §4.4.
+  - «Qué va a pasar», de las dos cosas, que budget-modal pide al servidor al
+    escribir o cambiar algo (budget_preview).
 
-  El historial (budget/_amount_history.html.twig) y el pie con finalizar y
-  eliminar (budget/_modal_footer.html.twig) los comparte con el detalle.
+  El historial (budget/_amount_history.html.twig) y el pie con eliminar
+  (budget/_modal_footer.html.twig) los comparte con el detalle.
 
   Variables (BudgetController::editView()):
-    - form:      BudgetAmountType
+    - form:      BudgetEditType
     - budget:    el presupuesto
+    - today
     - current:   periodo en curso
-    - editable:  primer periodo editable (el en curso, o el inicial si aún no ha empezado)
+    - reference: periodo de referencia (el en curso; el primero si aún no ha
+                 empezado; el último si ya terminó)
     - amountNow: su importe
     - changes:   AmountSchedule::changes()
-    - removeEndError: (opcional) por qué no se pudo quitar el fin
 #}
 {% import 'budget/_macros.html.twig' as bm %}
 {% set currency = budget.account.currency %}
@@ -42,6 +45,8 @@
     'data-budget-preview-url': path('budget_preview', {id: budget.id}),
 }}) }}
     <div class="modal-body px-4">
+        {# Errores del formulario entero: el solapamiento con otro presupuesto, o
+           el token CSRF caducado #}
         {{ form_errors(form) }}
 
         {# Lo que no cambia: tipo, ámbito y frecuencia #}
@@ -49,13 +54,28 @@
             <span class="pt-2">{{ bm.dot(budget) }}</span>
             <div class="min-w-0">
                 <div class="fw-semibold">{{ budget.name }}</div>
-                <div class="small">{{ budget.kindLabel }} · {{ bm.scope_line(budget, current.start)|lower }}</div>
-                <div class="small text-body-secondary">El tipo, el ámbito y la frecuencia no se cambian: para eso, finaliza este presupuesto y crea otro.</div>
+                <div class="small">{{ budget.kindLabel }} · {{ bm.scope_line(budget, today)|lower }}</div>
+                <div class="small text-body-secondary">El tipo, el ámbito y la frecuencia no se cambian: para eso, ponle fin a este y crea otro.</div>
             </div>
         </div>
 
+        {# Fechas #}
+        <div class="small fw-semibold mb-2">Fechas</div>
+        <div class="row gx-3">
+            <div class="col-md-6">{{ form_row(form.start) }}</div>
+            <div class="col-md-6">{{ form_row(form.end) }}</div>
+        </div>
+
+        {# Importe #}
+        <div class="small fw-semibold mb-2">Importe</div>
         <p class="small text-body-secondary mb-2">
-            Ahora: <span class="text-body">{{ amountNow|money(currency) }}</span> en {{ editable.label }}.
+            {% if budget.isUpcoming(today) %}
+                Empieza con <span class="text-body">{{ amountNow|money(currency) }}</span> en {{ reference.labelWithArticle }}.
+            {% elseif budget.hasEnded(today) %}
+                Terminó con <span class="text-body">{{ amountNow|money(currency) }}</span> en {{ reference.labelWithArticle }}.
+            {% else %}
+                Ahora: <span class="text-body">{{ amountNow|money(currency) }}</span> en {{ reference.labelWithArticle }}.
+            {% endif %}
         </p>
         {{ form_row(form.amount) }}
 
@@ -87,7 +107,7 @@
         </div>
 
         <div class="budget-preview" data-budget-preview role="status">
-            {% include 'budget/_preview.html.twig' with {preview: null, budget: budget} only %}
+            {% include 'budget/_preview.html.twig' with {preview: null, error: null, budget: budget} only %}
         </div>
     </div>
 {{ form_end(form) }}
@@ -96,29 +116,9 @@
     <div class="small fw-semibold mb-2">Historial de importes</div>
     {% include 'budget/_amount_history.html.twig' with {budget: budget, changes: changes, current: current, removable: true} only %}
     <p class="small text-body-secondary mb-0">Se puede quitar un cambio del periodo en curso o posterior. Los anteriores solo se corrigen con «Todo el historial».</p>
-
-    {# Fin: mientras no haya terminado, se puede quitar (deshacer finalizar).
-       Uno ya terminado no llega aquí: para volver a usarlo, «Crear uno igual». #}
-    {% if budget.lastPeriod is not null and budget.lastPeriod.compare(current) >= 0 %}
-        <div class="small fw-semibold mt-3 mb-2">Fin</div>
-        <div class="d-flex flex-wrap align-items-center gap-2 rounded-3 bg-body-secondary px-3 py-2">
-            <div class="small flex-grow-1">Deja de contar después de {{ budget.lastPeriod.labelWithArticle }}.</div>
-            <button type="button" class="btn btn-sm btn-outline-secondary py-0"
-                    data-action="budget-modal#post"
-                    data-budget-modal-url-param="{{ path('budget_remove_end', {id: budget.id}) }}"
-                    data-budget-modal-token-param="{{ csrf_token('budget_remove_end' ~ budget.id) }}">
-                Quitar el fin
-            </button>
-        </div>
-        {% if removeEndError ?? null %}
-            <p class="small text-danger mt-2 mb-0" role="alert">{{ removeEndError }}</p>
-        {% else %}
-            <p class="small text-body-secondary mt-2 mb-0">Sin fin, sigue contando con su último importe.</p>
-        {% endif %}
-    {% endif %}
 </div>
 
-{% embed 'budget/_modal_footer.html.twig' with {budget: budget, current: current} only %}
+{% embed 'budget/_modal_footer.html.twig' with {budget: budget} only %}
     {% block primary %}
         <button type="submit" form="budgetEditForm" class="btn btn-primary ms-auto">
             <i class="fa-solid fa-check me-1"></i>Guardar cambios

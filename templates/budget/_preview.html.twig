@@ -1,71 +1,117 @@
 {#
-  «Qué va a pasar»: el efecto de un cambio de importe antes de guardarlo. Lo pide
-  budget-modal al escribir (budget_preview) y se pinta dentro del modal de
-  edición. Ver claude/presupuestos.md §4.4.
+  «Qué va a pasar»: el efecto de editar un presupuesto (fechas e importe) antes
+  de guardarlo. Lo pide budget-modal al escribir o cambiar algo
+  (budget_preview) y se pinta dentro del modal de edición. Ver
+  claude/presupuestos.md §4.4 y §4.5.
 
   Variables:
-    - preview: BudgetEditor::preview(), o null si aún no hay un importe válido
+    - preview: BudgetEditor::preview(), o null si aún no hay nada que resumir
+    - error:   por qué no se puede guardar (fechas, periodo o solapamiento), o null
     - budget:  el presupuesto
 #}
 {% set currency = budget.account.currency %}
 
+{# «150,00 € desde feb 2026», «150,00 € solo en dic 2026»: cambios que se pierden. #}
+{% macro gone(changes, currency) -%}
+    {{- changes|map(ch => ch.amount|money(currency) ~ (ch.once ? ' solo en ' : ' desde ') ~ ch.from.shortLabel)|join(', ', ' y ') -}}
+{%- endmacro %}
+
 <div class="small text-uppercase text-body-secondary mb-1 budget-preview__title">Qué va a pasar</div>
 
-{% if preview is null %}
-    <div class="small text-body-secondary">Escribe el importe nuevo para ver qué cambia.</div>
+{% if error %}
+    <div class="small text-danger-emphasis">{{ error }}</div>
+{% elseif preview is null %}
+    <div class="small text-body-secondary">Cambia las fechas o escribe el importe nuevo para ver qué cambia.</div>
 {% elseif preview.unchanged %}
     <div class="small text-body-secondary">Con este importe no cambia nada.</div>
 {% else %}
-    {% set amount = preview.amount|money(currency) %}
     <ul class="list-unstyled small mb-0 d-flex flex-column gap-1">
-        {# Resultado #}
-        <li>
-            {% if preview.scope == 'once' %}
-                {{ preview.period.label|capitalize }}: {{ amount }}.
-                {% if preview.returnTo %}Después vuelve a {{ preview.returnTo|money(currency) }}.{% else %}Es el último periodo del presupuesto.{% endif %}
-            {% elseif preview.scope == 'from' %}
-                Desde {{ preview.period.label }}: {{ amount }}.
-            {% else %}
-                Todos los periodos, desde {{ budget.firstPeriod.label }}, pasan a {{ amount }}.
+        {# ── Fechas (ValidityChange). Los tramos de periodos llevan su etiqueta
+           corta: «ene–may 2026», «dic 2026», «desde ene 2027». Con un importe
+           nuevo, sus importes no se dicen aquí: los cambia el importe, y lo
+           cuenta su parte. ── #}
+        {% set validity = preview.validity %}
+        {% set withAmounts = preview.change is null %}
+        {% if validity %}
+            {% if validity.startChanged %}
+                <li>Empieza en {{ validity.first.labelWithArticle }}{{ withAmounts and validity.initial ? ', con ' ~ validity.initial|money(currency) }}.</li>
             {% endif %}
-        </li>
-
-        {# Cómo queda el periodo en curso (BudgetLabels::previewEffect()) #}
-        {% if preview.current %}
-            <li class="text-{{ preview.current.outcome.tone }}-emphasis">
-                {{ budget_labels.previewEffect(budget, preview.current, preview.amount) }}
-            </li>
+            {% if validity.endChanged %}
+                <li>{{ validity.last ? 'Termina en ' ~ validity.last.labelWithArticle ~ '.' : 'Sin fecha de fin.' }}</li>
+            {% endif %}
+            {% if validity.added is not empty %}
+                <li>
+                    Pasan a contar:
+                    {{ validity.added|map(r => r.label ~ (withAmounts ? ', con ' ~ r.amount|money(currency)))|join(withAmounts ? '; ' : ', ', ' y ') }}.
+                    {%- if preview.addsClosed %} Los ya cerrados se evalúan al momento.{% endif %}
+                </li>
+            {% endif %}
+            {% if validity.removed is not empty %}
+                <li>Dejan de contar: {{ validity.removed|map(r => r.label)|join(', ', ' y ') }}.</li>
+            {% endif %}
+            {% if validity.discarded is not empty %}
+                <li class="text-warning-emphasis">
+                    {{ validity.discarded|length > 1 ? 'Se descartan: ' : 'Se descarta: ' }}{{ _self.gone(validity.discarded, currency) }}.
+                </li>
+            {% endif %}
         {% endif %}
 
-        {# Cambios que se pierden #}
-        {% if preview.discarded is not empty %}
-            {% set gone = preview.discarded|map(ch => ch.amount|money(currency) ~ (ch.once ? ' solo en ' : ' desde ') ~ ch.from.shortLabel) %}
-            <li class="text-warning-emphasis">
-                {{ preview.scope == 'once' ? 'Sustituye a ' : (gone|length > 1 ? 'Se descartan: ' : 'Se descarta: ') }}{{ gone|join(', ', ' y ') }}.
+        {# ── Importe ── #}
+        {% set change = preview.change %}
+        {% if change and change.unchanged %}
+            <li class="text-body-secondary">Con este importe no cambia nada.</li>
+        {% elseif change %}
+            {% set amount = change.amount|money(currency) %}
+            {# Resultado #}
+            <li>
+                {% if change.scope == 'once' %}
+                    {{ change.period.label|capitalize }}: {{ amount }}.
+                    {% if change.returnTo %}Después vuelve a {{ change.returnTo|money(currency) }}.{% else %}Es el último periodo del presupuesto.{% endif %}
+                {% elseif change.scope == 'from' %}
+                    Desde {{ change.period.label }}: {{ amount }}.
+                {% else %}
+                    Todos los periodos, desde {{ change.first.label }}, pasan a {{ amount }}.
+                {% endif %}
             </li>
-        {% endif %}
 
-        {# Periodos cerrados #}
-        {% if preview.scope != 'all' %}
-            <li class="text-body-secondary">Los periodos cerrados conservan su límite.</li>
-        {% elseif preview.closedCount == 0 %}
-            <li class="text-body-secondary">Aún no tiene periodos cerrados.</li>
-        {% elseif preview.flips is empty %}
-            <li class="text-body-secondary">Ningún periodo cerrado cambia de resultado.</li>
-        {% else %}
-            {% set toOk = preview.flips|filter(f => f.success)|map(f => f.period.shortLabel) %}
-            {% set toBad = preview.flips|filter(f => not f.success)|map(f => f.period.shortLabel) %}
-            {% set n = preview.flips|length %}
-            <li class="text-warning-emphasis">
-                Cambia el resultado de {{ n }} {{ n == 1 ? 'periodo cerrado' : 'periodos cerrados' }}:
-                {% if toOk is not empty -%}
-                    {{ toOk|join(', ', ' y ') }} {{ toOk|length == 1 ? 'pasaría' : 'pasarían' }} a «{{ budget.expense ? 'cumplido' : 'alcanzada' }}»
-                {%- endif -%}
-                {%- if toOk is not empty and toBad is not empty %}; {% endif -%}
-                {%- if toBad is not empty -%}
-                    {{ toBad|join(', ', ' y ') }} {{ toBad|length == 1 ? 'pasaría' : 'pasarían' }} a «{{ budget.expense ? 'excedido' : 'no alcanzada' }}»
-                {%- endif -%}.
-            </li>
+            {# Cómo queda el periodo en curso (BudgetLabels::previewEffect()) #}
+            {% if change.current %}
+                <li class="text-{{ change.current.outcome.tone }}-emphasis">
+                    {{ budget_labels.previewEffect(budget, change.current, change.amount) }}
+                </li>
+            {% endif %}
+
+            {# Cambios que se pierden #}
+            {% if change.discarded is not empty %}
+                <li class="text-warning-emphasis">
+                    {{ change.scope == 'once' ? 'Sustituye a ' : (change.discarded|length > 1 ? 'Se descartan: ' : 'Se descarta: ') }}{{ _self.gone(change.discarded, currency) }}.
+                </li>
+            {% endif %}
+
+            {# Periodos cerrados #}
+            {% if change.scope != 'all' %}
+                <li class="text-body-secondary">Los periodos cerrados conservan su límite.</li>
+            {% elseif change.closedCount == 0 %}
+                {% if not preview.addsClosed %}
+                    <li class="text-body-secondary">Aún no tiene periodos cerrados.</li>
+                {% endif %}
+            {% elseif change.flips is empty %}
+                <li class="text-body-secondary">Ningún periodo cerrado cambia de resultado.</li>
+            {% else %}
+                {% set toOk = change.flips|filter(f => f.success)|map(f => f.period.shortLabel) %}
+                {% set toBad = change.flips|filter(f => not f.success)|map(f => f.period.shortLabel) %}
+                {% set n = change.flips|length %}
+                <li class="text-warning-emphasis">
+                    Cambia el resultado de {{ n }} {{ n == 1 ? 'periodo cerrado' : 'periodos cerrados' }}:
+                    {% if toOk is not empty -%}
+                        {{ toOk|join(', ', ' y ') }} {{ toOk|length == 1 ? 'pasaría' : 'pasarían' }} a «{{ budget.expense ? 'cumplido' : 'alcanzada' }}»
+                    {%- endif -%}
+                    {%- if toOk is not empty and toBad is not empty %}; {% endif -%}
+                    {%- if toBad is not empty -%}
+                        {{ toBad|join(', ', ' y ') }} {{ toBad|length == 1 ? 'pasaría' : 'pasarían' }} a «{{ budget.expense ? 'excedido' : 'no alcanzada' }}»
+                    {%- endif -%}.
+                </li>
+            {% endif %}
         {% endif %}
     </ul>
 {% endif %}

@@ -1,50 +1,26 @@
 {#
-  Pie de los modales de un presupuesto (cambio de importe y detalle): sus
-  acciones o, en su lugar, la confirmación de finalizar o eliminar
-  (budget-modal#showPane: Bootstrap no apila modales, así que no se puede abrir
-  #confirm-modal encima). Solo para quien puede editar la cuenta.
+  Pie de los modales de un presupuesto (edición y detalle): sus acciones o, en
+  su lugar, la confirmación de eliminar (budget-modal#showPane: Bootstrap no
+  apila modales, así que no se puede abrir #confirm-modal encima). Solo para
+  quien puede editar la cuenta.
+
+  Para dejar de usar un presupuesto no hay botón: se le pone fecha de fin al
+  editarlo (claude/presupuestos.md §4.5).
 
   Se usa con embed: el botón principal lo pone cada modal (block primary).
 
-  Variables: budget, current (periodo en curso)
+  Variables: budget
 #}
 {% import 'budget/_macros.html.twig' as bm %}
-{# Finalizar solo si le queda algún periodo después del en curso. #}
-{% set canFinalize = budget.lastPeriod is null or budget.lastPeriod.compare(current) > 0 %}
 
 <div class="modal-footer border-0 px-4 pb-4 pt-2">
     <div class="d-flex flex-wrap align-items-center gap-2 w-100" data-budget-pane="actions">
-        {% if canFinalize %}
-            <button type="button" class="btn btn-sm btn-outline-secondary"
-                    data-action="budget-modal#showPane" data-budget-modal-pane-param="finalize">
-                <i class="fa-solid fa-flag-checkered me-1" aria-hidden="true"></i>Finalizar
-            </button>
-        {% endif %}
         <button type="button" class="btn btn-sm btn-outline-danger"
                 data-action="budget-modal#showPane" data-budget-modal-pane-param="delete">
             <i class="fa-solid fa-trash me-1" aria-hidden="true"></i>Eliminar
         </button>
         {% block primary %}{% endblock %}
     </div>
-
-    {% if canFinalize %}
-        <form method="post" action="{{ path('budget_finalize', {id: budget.id}) }}"
-              class="w-100" data-budget-pane="finalize" hidden>
-            <input type="hidden" name="_token" value="{{ csrf_token('budget_finalize' ~ budget.id) }}">
-            <p class="small mb-2">
-                {% if budget.isUpcoming(current.start) %}
-                    Aún no ha empezado: al finalizarlo se elimina.
-                {% else %}
-                    Dejará de contar después de {{ current.labelWithArticle }}. Su historial se conserva y se sigue viendo en el dashboard.
-                {% endif %}
-            </p>
-            <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline-secondary flex-grow-1"
-                        data-action="budget-modal#showPane" data-budget-modal-pane-param="actions">Cancelar</button>
-                <button type="submit" class="btn btn-primary flex-grow-1">Finalizar</button>
-            </div>
-        </form>
-    {% endif %}
 
     <form method="post" action="{{ path('budget_delete', {id: budget.id}) }}"
           class="w-100" data-budget-pane="delete" hidden>

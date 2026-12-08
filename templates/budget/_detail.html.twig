@@ -9,8 +9,7 @@
     - El periodo que se mira en la tabla («2026», «noviembre 2026»): su barra o
       su tira, como en la tabla, y con tira el desglose periodo a periodo.
     - Historial de importes, solo lectura (para cambiarlo, «Editar»).
-  El pie, con finalizar y eliminar, es el del cambio de importe
-  (budget/_modal_footer.html.twig).
+  El pie, con eliminar, es el de la edición (budget/_modal_footer.html.twig).
 
   Variables (BudgetController::show()):
     - budget, today, current (periodo en curso: estado de cada cambio)
@@ -115,21 +114,22 @@
 </div>
 
 {% if canEdit %}
-    {% embed 'budget/_modal_footer.html.twig' with {budget: budget, current: current, ended: ended} only %}
+    {# Uno ya terminado se puede editar (alargar su fin hace contar el parón) o,
+       para retomarlo sin que cuente, «Crear uno igual». #}
+    {% embed 'budget/_modal_footer.html.twig' with {budget: budget, ended: ended} only %}
         {% block primary %}
             {% if ended %}
-                <button type="button" class="btn btn-primary ms-auto"
+                <button type="button" class="btn btn-outline-primary ms-auto"
                         data-action="budget-modal#open"
                         data-budget-modal-url-param="{{ path('budget_new', {account: budget.account.id, from: budget.id}) }}">
                     <i class="fa-solid fa-copy me-1" aria-hidden="true"></i>Crear uno igual
                 </button>
-            {% else %}
-                <button type="button" class="btn btn-primary ms-auto"
-                        data-action="budget-modal#open"
-                        data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}">
-                    <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Editar
-                </button>
             {% endif %}
+            <button type="button" class="btn btn-primary{{ ended ? '' : ' ms-auto' }}"
+                    data-action="budget-modal#open"
+                    data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}">
+                <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Editar
+            </button>
         {% endblock %}
     {% endembed %}
 {% endif %}

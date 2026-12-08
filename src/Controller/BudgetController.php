@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Budget\BudgetCalendar;
+use App\Budget\BudgetEdit;
 use App\Budget\BudgetEditor;
 use App\Budget\BudgetEvaluator;
 use App\Budget\BudgetFilter;
@@ -10,7 +11,7 @@ use App\Budget\BudgetPeriod;
 use App\Entity\Account;
 use App\Entity\Budget;
 use App\Enum\Frequency;
-use App\Form\BudgetAmountType;
+use App\Form\BudgetEditType;
 use App\Form\BudgetType;
 use App\Pagination\PageSize;
 use App\Repository\BudgetRepository;
@@ -27,8 +28,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * Página «Presupuestos»: tabla por periodo, detalle, alta, cambios de importe,
- * finalizar y eliminar. Diseño en claude/presupuestos.md §5.2.
+ * Página «Presupuestos»: tabla por periodo, detalle, alta, edición (fechas e
+ * importe) y eliminar. Diseño en claude/presupuestos.md §5.2.
  *
  * Detalle, alta y edición viven solo en un modal (budget_modal_controller.js),
  * como en categorías: con XHR responden JSON {ok, body} y sin XHR vuelven a la
@@ -242,8 +243,13 @@ class BudgetController extends AbstractController
         ], $account);
     }
 
-    // ── Cambiar el importe ──────────────────────────────────────────────────
+    // ── Editar: fechas e importe ────────────────────────────────────────────
 
+    /**
+     * Las fechas y el importe, en un solo envío: primero las fechas y luego el
+     * importe, si se ha escrito (BudgetEditor::schedule()). Con fechas nuevas,
+     * se comprueba que no se solape con otro igual.
+     */
     #[Route('/{id}/edit', name: 'edit', methods: ['GET', 'POST'], requirements: ['id' => '\d+'])]
     public function edit(Budget $budget, Request $request): Response
     {
@@ -251,28 +257,35 @@ class BudgetController extends AbstractController
         $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $budget->getAccount());
         $today = new \DateTimeImmutable('today');
 
-        $form = $this->amountForm($budget, $today);
+        $form = $this->editForm($budget, $today);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            ['scope' => $scope, 'period' => $key, 'amount' => $amount] = $form->getData();
-            $period = $scope === BudgetAmountType::SCOPE_ALL
-                ? $budget->firstPeriod()
-                : BudgetPeriod::containing($budget->getFrequency(), new \DateTimeImmutable($key));
-            $budget->applySchedule($this->editor->scheduleWith($budget, $scope, $period, $amount));
-            $this->em->flush();
-            $this->addFlash('success', sprintf('Importe de «%s» actualizado.', $budget->getName()));
+            $edit = BudgetEdit::fromForm($budget, $form->getData());
+            $clash = $this->editor->findEditClash($budget, $edit);
+            if ($clash !== null) {
+                $form->addError(new FormError($this->clashMessage($clash, $edit->first, true)));
+            } else {
+                $budget->applySchedule($this->editor->schedule($budget, $edit));
+                $this->em->flush();
+                $this->addFlash('success', sprintf('Presupuesto «%s» actualizado.', $budget->getName()));
 
-            return $this->saved($request, $budget->getAccount());
+                return $this->saved($request, $budget->getAccount());
+            }
         }
 
         return $this->modalResponse($request, $form, 'budget/_form_edit.html.twig', $this->editView($budget, $today), $budget->getAccount());
     }
 
     /**
-     * «Qué va a pasar»: el efecto del cambio de importe antes de guardarlo. Recibe
-     * el formulario de edición tal cual (budget-modal lo manda al escribir) y
-     * devuelve el fragmento budget/_preview.html.twig. No guarda nada.
+     * «Qué va a pasar»: el efecto de la edición antes de guardarla. Recibe el
+     * formulario de edición tal cual (budget-modal lo manda al escribir o al
+     * cambiar algo) y devuelve el fragmento budget/_preview.html.twig. No guarda
+     * nada.
+     *
+     * Si aún no hay nada que resumir (ni importe ni fechas nuevas, o un importe
+     * a medio escribir), lo dice; si las fechas o el periodo no valen, o
+     * chocarían con otro presupuesto, da el error.
      */
     #[Route('/{id}/preview', name: 'preview', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function preview(Budget $budget, Request $request): Response
@@ -284,22 +297,35 @@ class BudgetController extends AbstractController
         // Solo lectura: sin CSRF, para no depender del token del envío. Pero el
         // navegador manda el formulario entero, _token incluido: sin
         // allow_extra_fields sería un campo de más y el formulario, inválido.
-        $form = $this->amountForm($budget, $today, ['csrf_protection' => false, 'allow_extra_fields' => true]);
+        $form = $this->editForm($budget, $today, ['csrf_protection' => false, 'allow_extra_fields' => true]);
         $form->handleRequest($request);
 
-        if (!$form->isSubmitted() || !$form->isValid()) {
-            return $this->render('budget/_preview.html.twig', ['preview' => null, 'budget' => $budget]);
+        $vars = ['preview' => null, 'error' => null, 'budget' => $budget];
+        if (!$form->isSubmitted()) {
+            return $this->render('budget/_preview.html.twig', $vars);
         }
 
-        ['scope' => $scope, 'period' => $key, 'amount' => $amount] = $form->getData();
-        $period = $scope === BudgetAmountType::SCOPE_ALL
-            ? $budget->firstPeriod()
-            : BudgetPeriod::containing($budget->getFrequency(), new \DateTimeImmutable($key));
+        if (!$form->isValid()) {
+            // Los del importe (vacío o a medio escribir) no se enseñan: es lo que se está tecleando.
+            foreach ($form->getErrors(true) as $error) {
+                if ($error->getOrigin()?->getName() !== 'amount') {
+                    $vars['error'] = $error->getMessage();
+                    break;
+                }
+            }
 
-        return $this->render('budget/_preview.html.twig', [
-            'preview' => $this->editor->preview($budget, $scope, $period, $amount, $today),
-            'budget'  => $budget,
-        ]);
+            return $this->render('budget/_preview.html.twig', $vars);
+        }
+
+        $edit = BudgetEdit::fromForm($budget, $form->getData());
+        $clash = $this->editor->findEditClash($budget, $edit);
+        if ($clash !== null) {
+            $vars['error'] = $this->clashMessage($clash, $edit->first, true);
+        } else {
+            $vars['preview'] = $this->editor->preview($budget, $edit, $today);
+        }
+
+        return $this->render('budget/_preview.html.twig', $vars);
     }
 
     /** Quitar un cambio de importe del historial (del periodo en curso o posterior). */
@@ -320,7 +346,7 @@ class BudgetController extends AbstractController
         }
 
         if ($request->isXmlHttpRequest()) {
-            $form = $this->amountForm($budget, $today);
+            $form = $this->editForm($budget, $today);
 
             return new JsonResponse([
                 'ok'   => true,
@@ -333,72 +359,7 @@ class BudgetController extends AbstractController
         return $this->redirectToRoute('budget_index', ['account' => $budget->getAccount()->getId()]);
     }
 
-    /**
-     * Quitar el fin de uno que aún no ha terminado (deshacer finalizar), desde
-     * el modal de edición. Si chocaría con otro igual que empieza después, no se
-     * quita y el modal lo explica.
-     */
-    #[Route('/{id}/remove-end', name: 'remove_end', methods: ['POST'], requirements: ['id' => '\d+'])]
-    public function removeEnd(Budget $budget, Request $request): Response
-    {
-        $this->visible($budget);
-        $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $budget->getAccount());
-        $today = new \DateTimeImmutable('today');
-
-        $error = null;
-        if ($this->isCsrfTokenValid('budget_remove_end' . $budget->getId(), $request->request->getString('_token'))
-            && $budget->lastPeriod() !== null && !$budget->hasEnded($today)) {
-            $clash = $this->editor->removeEnd($budget);
-            if ($clash === null) {
-                $this->em->flush();
-                $this->addFlash('success', sprintf('Presupuesto «%s»: ya no tiene fin.', $budget->getName()));
-            } else {
-                $error = sprintf('No se puede quitar el fin: se solaparía con tu %s, que empieza en %s.', $this->describe($clash), $clash->firstPeriod()->label());
-            }
-        }
-
-        if ($request->isXmlHttpRequest()) {
-            $form = $this->amountForm($budget, $today);
-
-            return new JsonResponse([
-                'ok'   => true,
-                'body' => $this->renderView('budget/_form_edit.html.twig', $this->editView($budget, $today) + [
-                    'form'           => $form->createView(),
-                    'removeEndError' => $error,
-                ]),
-            ]);
-        }
-
-        if ($error !== null) {
-            $this->addFlash('error', $error);
-        }
-
-        return $this->back($request, $budget->getAccount());
-    }
-
-    // ── Finalizar y eliminar ────────────────────────────────────────────────
-
-    #[Route('/{id}/finalize', name: 'finalize', methods: ['POST'], requirements: ['id' => '\d+'])]
-    public function finalize(Budget $budget, Request $request): Response
-    {
-        $this->visible($budget);
-        $account = $budget->getAccount();
-        $this->denyAccessUnlessGranted('ACCOUNT_EDIT', $account);
-
-        if ($this->isCsrfTokenValid('budget_finalize' . $budget->getId(), $request->request->getString('_token'))) {
-            $today = new \DateTimeImmutable('today');
-            $name = $budget->getName();
-            if ($this->editor->finalize($budget, $today)) {
-                $this->addFlash('success', sprintf('Presupuesto «%s» finalizado: deja de contar después de %s. Su historial se conserva.', $name, $budget->periodAt($today)->labelWithArticle()));
-            } else {
-                $budget->softDelete();
-                $this->addFlash('success', sprintf('Presupuesto «%s» eliminado: aún no había empezado.', $name));
-            }
-            $this->em->flush();
-        }
-
-        return $this->back($request, $account);
-    }
+    // ── Eliminar ─────────────────────────────────────────────────────────────
 
     /** Borrado lógico: deja de verse en la página y en el dashboard, pero queda en la BD. */
     #[Route('/{id}/delete', name: 'delete', methods: ['POST'], requirements: ['id' => '\d+'])]
@@ -493,7 +454,7 @@ class BudgetController extends AbstractController
     }
 
     /**
-     * Vuelta tras finalizar o eliminar: a la tabla tal y como estaba (periodo,
+     * Vuelta tras eliminar: a la tabla tal y como estaba (periodo,
      * filtros y página), que es la página desde la que se envían, tanto en una
      * fila como en el modal. Solo se fía de un Referer de esa misma página; si
      * no, a la tabla de la cuenta.
@@ -511,12 +472,9 @@ class BudgetController extends AbstractController
     }
 
     /** @param array<string, mixed> $options */
-    private function amountForm(Budget $budget, \DateTimeImmutable $today, array $options = []): FormInterface
+    private function editForm(Budget $budget, \DateTimeImmutable $today, array $options = []): FormInterface
     {
-        return $this->createForm(BudgetAmountType::class, [
-            'scope'  => BudgetAmountType::SCOPE_FROM,
-            'period' => BudgetAmountType::firstEditable($budget, $today)->key(),
-        ], $options + [
+        return $this->createForm(BudgetEditType::class, BudgetEditType::initialData($budget, $today), $options + [
             'budget' => $budget,
             'today'  => $today,
             'action' => $this->generateUrl('budget_edit', ['id' => $budget->getId()]),
@@ -525,20 +483,23 @@ class BudgetController extends AbstractController
 
     /**
      * Variables del modal de edición (budget/_form_edit.html.twig), menos el form.
+     * El importe de referencia es el del periodo en curso o, si aún no ha
+     * empezado o ya terminó, el del primero o el último.
      *
      * @return array<string, mixed>
      */
     private function editView(Budget $budget, \DateTimeImmutable $today): array
     {
         $schedule = $budget->getSchedule();
-        $current = $budget->periodAt($today);
+        $reference = $budget->referencePeriod($today);
 
         return [
-            'budget'   => $budget,
-            'current'  => $current,
-            'editable' => BudgetAmountType::firstEditable($budget, $today),
-            'amountNow' => $schedule->amountAt(BudgetAmountType::firstEditable($budget, $today)),
-            'changes'  => $schedule->changes(),
+            'budget'    => $budget,
+            'today'     => $today,
+            'current'   => $budget->periodAt($today),
+            'reference' => $reference,
+            'amountNow' => $schedule->amountAt($reference),
+            'changes'   => $schedule->changes(),
         ];
     }
 
@@ -582,11 +543,12 @@ class BudgetController extends AbstractController
     }
 
     /**
-     * Por qué no se puede crear: con qué presupuesto se solapa y cómo evitarlo.
-     * Si el nuevo empieza antes (rellenar el pasado), terminando antes de que
-     * empiece el otro; si no, empezando cuando el otro acabe.
+     * Por qué no se puede crear (o cambiar de fechas, con `editing`): con qué
+     * presupuesto se solapa y cómo evitarlo. Si este empieza antes (rellenar el
+     * pasado), terminando antes de que empiece el otro; si no, empezando cuando
+     * el otro acabe.
      */
-    private function clashMessage(Budget $clash, BudgetPeriod $first): string
+    private function clashMessage(Budget $clash, BudgetPeriod $first, bool $editing = false): string
     {
         $what = $this->describe($clash);
         $last = $clash->lastPeriod();
@@ -595,8 +557,12 @@ class BudgetController extends AbstractController
             return sprintf('Se solapa con tu %s, que empieza en %s. Termina en %s o antes.', $what, $clash->firstPeriod()->label(), $clash->firstPeriod()->previous()->label());
         }
 
-        return $last === null
-            ? sprintf('Ya tienes %s %s. Cambia su importe con el lápiz, o finalízalo antes de crear otro.', $clash->isExpense() ? 'un' : 'una', $what)
-            : sprintf('Se solapa con tu %s, que sigue hasta %s. Empieza en %s o después.', $what, $last->label(), $last->next()->label());
+        if ($last === null) {
+            return $editing
+                ? sprintf('Se solapa con tu %s, que sigue sin fecha de fin desde %s.', $what, $clash->firstPeriod()->label())
+                : sprintf('Ya tienes %s %s. Cambia su importe con el lápiz, o ponle fecha de fin antes de crear otro.', $clash->isExpense() ? 'un' : 'una', $what);
+        }
+
+        return sprintf('Se solapa con tu %s, que sigue hasta %s. Empieza en %s o después.', $what, $last->label(), $last->next()->label());
     }
 }

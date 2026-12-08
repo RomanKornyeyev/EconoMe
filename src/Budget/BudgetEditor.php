@@ -7,12 +7,12 @@ use App\Entity\Budget;
 use App\Entity\Category;
 use App\Entity\User;
 use App\Enum\Frequency;
-use App\Form\BudgetAmountType;
+use App\Form\BudgetEditType;
 use App\Repository\BudgetRepository;
 
 /**
  * Casos de uso de los presupuestos que no son pura lógica de tramos: crear,
- * comprobar la unicidad, cambiar el importe con su resumen previo y finalizar.
+ * comprobar la unicidad y editar (fechas e importe) con su resumen previo.
  *
  * El resumen («Qué va a pasar») se calcula aquí, en el servidor, con el mismo
  * AmountSchedule que luego guarda: así la lógica de tramos no se duplica en JS.
@@ -47,52 +47,101 @@ class BudgetEditor
         return $this->budgets->findOverlapping($account, $type, $frequency, $category, $first, $last)[0] ?? null;
     }
 
-    /** Los tramos tras aplicar un cambio de importe con su alcance. */
-    public function scheduleWith(Budget $budget, string $scope, BudgetPeriod $period, string $amount): AmountSchedule
+    /**
+     * Presupuesto con el que chocaría este con las fechas nuevas, o null. Sin
+     * cambio de fechas no hay nada que comprobar.
+     */
+    public function findEditClash(Budget $budget, BudgetEdit $edit): ?Budget
     {
-        $schedule = $budget->getSchedule();
+        if (!$edit->changesDates($budget)) {
+            return null;
+        }
 
-        return match ($scope) {
-            BudgetAmountType::SCOPE_ONCE => $schedule->applyOnce($period, $amount),
-            BudgetAmountType::SCOPE_FROM => $schedule->applyFrom($period, $amount),
-            BudgetAmountType::SCOPE_ALL  => $schedule->applyAll($amount),
-            default => throw new \InvalidArgumentException(sprintf('Alcance no válido: %s', $scope)),
-        };
+        return $this->budgets->findOverlapping(
+            $budget->getAccount(), $budget->getType(), $budget->getFrequency(), $budget->getCategory(),
+            $edit->first, $edit->last, $budget,
+        )[0] ?? null;
     }
 
     /**
-     * Qué va a pasar si se aplica el cambio: datos para budget/_preview.html.twig.
+     * Los tramos tras la edición: primero las fechas (AmountSchedule::withValidity())
+     * y luego, si lo hay, el importe con su alcance.
+     */
+    public function schedule(Budget $budget, BudgetEdit $edit): AmountSchedule
+    {
+        $schedule = $budget->getSchedule()->withValidity($edit->first, $edit->last);
+
+        return $edit->amount === null ? $schedule : self::withAmount($schedule, $edit);
+    }
+
+    /**
+     * Qué va a pasar si se aplica la edición: datos para budget/_preview.html.twig.
+     *
+     *  - validity: qué cambia con las fechas (null si no cambian), y
+     *    addsClosed: si entran periodos ya cerrados, que se evalúan al momento.
+     *  - change: qué cambia con el importe, sobre las fechas nuevas (null sin
+     *    importe). `unchanged` si el importe no cambia ningún tramo;
+     *    closedCount y flips, de los periodos cerrados que ya tenían resultado.
+     *  - unchanged: la edición entera no cambia nada.
      *
      * @return array{
      *     unchanged: bool,
-     *     scope: string,
-     *     period: BudgetPeriod,
-     *     amount: string,
-     *     returnTo: ?string,
-     *     current: ?array{period: BudgetPeriod, spent: string, outcome: BudgetOutcome, percent: int, elapsed: int},
-     *     discarded: list<AmountChange>,
-     *     flips: list<array{period: BudgetPeriod, success: bool}>,
-     *     closedCount: int,
+     *     validity: ?ValidityChange,
+     *     addsClosed: bool,
+     *     change: ?array{
+     *         unchanged: bool,
+     *         scope: string,
+     *         first: BudgetPeriod,
+     *         period: ?BudgetPeriod,
+     *         amount: string,
+     *         returnTo: ?string,
+     *         current: ?array{period: BudgetPeriod, spent: string, outcome: BudgetOutcome, percent: int, elapsed: int},
+     *         discarded: list<AmountChange>,
+     *         flips: list<array{period: BudgetPeriod, success: bool}>,
+     *         closedCount: int,
+     *     },
      * }
      */
-    public function preview(Budget $budget, string $scope, BudgetPeriod $period, string $amount, \DateTimeImmutable $today): array
+    public function preview(Budget $budget, BudgetEdit $edit, \DateTimeImmutable $today): array
     {
         $old = $budget->getSchedule();
-        $new = $this->scheduleWith($budget, $scope, $period, $amount);
+        $dated = $old->withValidity($edit->first, $edit->last);
+        $new = $edit->amount === null ? $dated : self::withAmount($dated, $edit);
+        $validity = ValidityChange::between($old, $dated);
+
+        return [
+            'unchanged'  => $new->equals($old),
+            'validity'   => $validity,
+            'addsClosed' => $validity?->addsClosed($today) ?? false,
+            'change'     => $edit->amount === null ? null : $this->amountPreview($budget, $old, $dated, $new, $edit, $today),
+        ];
+    }
+
+    /**
+     * La parte del importe de «Qué va a pasar». `base` son los tramos con las
+     * fechas ya cambiadas, sobre los que se aplica el importe (`new`); `old`, los
+     * guardados, con los que se compara lo ya cerrado.
+     *
+     * @return array<string, mixed> ver preview()
+     */
+    private function amountPreview(Budget $budget, AmountSchedule $old, AmountSchedule $base, AmountSchedule $new, BudgetEdit $edit, \DateTimeImmutable $today): array
+    {
+        $scope = (string) $edit->scope;
+        $period = $edit->period;
         $current = $budget->periodAt($today);
 
         // «Solo»: a qué importe se vuelve en el periodo siguiente (si sigue en vigencia).
         $returnTo = null;
-        if ($scope === BudgetAmountType::SCOPE_ONCE && $old->covers($period->next())) {
-            $returnTo = $old->amountAt($period->next());
+        if ($scope === BudgetEditType::SCOPE_ONCE && $period !== null && $base->covers($period->next())) {
+            $returnTo = $base->amountAt($period->next());
         }
 
         // Cómo queda el periodo en curso, si el cambio le afecta.
         $currentEffect = null;
-        $touchesCurrent = $scope === BudgetAmountType::SCOPE_ALL || $period->equals($current);
-        if ($touchesCurrent && $old->covers($current)) {
+        $touchesCurrent = $scope === BudgetEditType::SCOPE_ALL || ($period !== null && $period->equals($current));
+        if ($touchesCurrent && $base->covers($current)) {
             [$spent, $recurring] = $this->evaluator->spentIn($budget, $current);
-            $limit = $new->amountAt($current);
+            $limit = (string) $new->amountAt($current);
             $elapsed = $current->elapsedPercent($today);
             $currentEffect = [
                 'period'  => $current,
@@ -104,20 +153,25 @@ class BudgetEditor
         }
 
         // Cambios que se pierden (el primer rango nunca: lo sustituye el propio cambio).
-        $discarded = array_values(array_filter($old->changes(), fn (AmountChange $change) => !$change->isFirst && match ($scope) {
-            BudgetAmountType::SCOPE_ALL  => true,
-            BudgetAmountType::SCOPE_FROM => $change->from->compare($period) >= 0,
-            default                      => $change->from->equals($period),
+        $discarded = array_values(array_filter($base->changes(), fn (AmountChange $change) => !$change->isFirst && match ($scope) {
+            BudgetEditType::SCOPE_ALL  => true,
+            BudgetEditType::SCOPE_FROM => $period !== null && $change->from->compare($period) >= 0,
+            default                    => $period !== null && $change->from->equals($period),
         }));
 
-        // Con «todo el historial», qué periodos cerrados cambian de resultado.
+        // Con «todo el historial», qué periodos cerrados cambian de resultado: los
+        // que ya tenían uno y lo siguen teniendo con las fechas nuevas. Los que
+        // entran con ellas los anuncia el resumen de las fechas.
         $flips = [];
         $closedCount = 0;
-        if ($scope === BudgetAmountType::SCOPE_ALL) {
+        if ($scope === BudgetEditType::SCOPE_ALL) {
             foreach ($this->evaluator->closedHistory($budget, $today) as ['period' => $closed, 'spent' => $spent]) {
+                if (!$base->covers($closed)) {
+                    continue;
+                }
                 $closedCount++;
                 $before = BudgetEvaluator::isSuccess($budget, $spent, $old->amountAt($closed) ?? '0');
-                $after = BudgetEvaluator::isSuccess($budget, $spent, $amount);
+                $after = BudgetEvaluator::isSuccess($budget, $spent, (string) $edit->amount);
                 if ($before !== $after) {
                     $flips[] = ['period' => $closed, 'success' => $after];
                 }
@@ -125,10 +179,11 @@ class BudgetEditor
         }
 
         return [
-            'unchanged'   => $new->equals($old),
+            'unchanged'   => $new->equals($base),
             'scope'       => $scope,
+            'first'       => $base->first,
             'period'      => $period,
-            'amount'      => bcadd($amount, '0', 2),
+            'amount'      => bcadd((string) $edit->amount, '0', 2),
             'returnTo'    => $returnTo,
             'current'     => $currentEffect,
             'discarded'   => $discarded,
@@ -137,49 +192,17 @@ class BudgetEditor
         ];
     }
 
-    /**
-     * Finaliza: deja de contar al acabar el periodo en curso y descarta los
-     * tramos posteriores. Si aún no había empezado, no hay historial que guardar
-     * y se elimina: devuelve false para que el llamador lo borre.
-     */
-    public function finalize(Budget $budget, \DateTimeImmutable $today): bool
+    /** El importe con su alcance, sobre unos tramos. */
+    private static function withAmount(AmountSchedule $schedule, BudgetEdit $edit): AmountSchedule
     {
-        if ($budget->isUpcoming($today)) {
-            return false;
-        }
+        $amount = (string) $edit->amount;
+        $period = $edit->period;
 
-        // Si ya termina en este periodo o antes, no hay nada que adelantar (y
-        // endingAt() lo alargaría).
-        $current = $budget->periodAt($today);
-        $last = $budget->lastPeriod();
-        if ($last !== null && $last->compare($current) <= 0) {
-            return true;
-        }
-
-        $budget->applySchedule($budget->getSchedule()->endingAt($current));
-
-        return true;
-    }
-
-    /**
-     * Quita el fin de un presupuesto que aún no ha terminado (deshacer
-     * finalizar): vuelve a no tener fin y sigue con su último importe.
-     *
-     * Sin fin, su vigencia crece hasta siempre: si choca con otro igual que
-     * empieza después (el «Crear uno igual» de tras finalizarlo), no se toca y se
-     * devuelve ese otro. Null si se ha quitado.
-     */
-    public function removeEnd(Budget $budget): ?Budget
-    {
-        $clash = $this->budgets->findOverlapping(
-            $budget->getAccount(), $budget->getType(), $budget->getFrequency(), $budget->getCategory(),
-            $budget->firstPeriod(), null, $budget,
-        )[0] ?? null;
-
-        if ($clash === null) {
-            $budget->applySchedule($budget->getSchedule()->withoutEnd());
-        }
-
-        return $clash;
+        return match ($edit->scope) {
+            BudgetEditType::SCOPE_ALL  => $schedule->applyAll($amount),
+            BudgetEditType::SCOPE_ONCE => $schedule->applyOnce($period ?? throw new \InvalidArgumentException('Falta el periodo.'), $amount),
+            BudgetEditType::SCOPE_FROM => $schedule->applyFrom($period ?? throw new \InvalidArgumentException('Falta el periodo.'), $amount),
+            default => throw new \InvalidArgumentException(sprintf('Alcance no válido: %s', (string) $edit->scope)),
+        };
     }
 }
