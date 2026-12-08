@@ -735,9 +735,9 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     vertical-align: -1px;
 }
 
-/* Fila del panel del dashboard. En móvil, dos líneas (nombre y estado; barra y
-   cifra); desde lg, una: nombre · barra · cifra · estado, con columnas fijas
-   para que las barras de todas las filas se alineen. */
+/* Fila del panel del dashboard. En móvil, dos líneas (nombre y situación; barra
+   y cifra); desde lg, una: nombre · barra · cifra · situación, con columnas
+   fijas para que las barras de todas las filas se alineen. */
 .budget-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -847,7 +847,7 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
 
 .budget-detail__periods > li:last-child { border-bottom: 0; }
 
-/* Etiqueta de estado: «+26 €», «272 € libres», «Sem. del 19 oct»… */
+/* Etiqueta de situación: «+26 €», «272 € libres», «Sem. del 19 oct»… */
 .budget-pill {
     display: inline-flex;
     align-items: center;

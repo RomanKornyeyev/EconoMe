@@ -3,9 +3,10 @@
 namespace App\Budget;
 
 /**
- * Cómo va (o cómo quedó) un presupuesto en lo que se está mirando.
+ * Cómo va (o cómo quedó) un presupuesto en lo que se está mirando: su
+ * situación, que BudgetLabels::situation() pone en palabras.
  *
- * El estado va sobre todo por umbral (claude/presupuestos.md §4.6): cerca a
+ * La situación va sobre todo por umbral (claude/presupuestos.md §4.6): cerca a
  * partir del 80 %. Por debajo, «vas rápido» si el gasto va muy por delante del
  * ritmo sin contar las recurrentes (BudgetEvaluator::liveOutcome).
  */

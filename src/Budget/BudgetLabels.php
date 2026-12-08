@@ -10,18 +10,18 @@ use App\Service\MoneyFormatter;
  * panel y el KPI del dashboard, en la página Presupuestos y en «Qué va a pasar»
  * (claude/presupuestos.md §5.3).
  *
- * Solo pone en palabras lo que ya calculó BudgetEvaluator (el estado y las
- * cifras): no decide nada. Devuelve **texto plano**, nunca HTML; Twig lo escapa
- * y pone el formato (la cifra en negrita, el color del estado…). Los títulos de
- * cada estado siguen en BudgetOutcome::title().
+ * Solo pone en palabras lo que ya calculó BudgetEvaluator (la situación,
+ * BudgetOutcome, y las cifras): no decide nada. Devuelve **texto plano**, nunca
+ * HTML; Twig lo escapa y pone el formato (la cifra en negrita, el color de la
+ * situación…). Los títulos de cada situación siguen en BudgetOutcome::title().
  *
- * Los `match` sobre BudgetOutcome no tienen `default`: un estado nuevo da error
- * hasta que tenga aquí su texto, y los tests lo cazan.
+ * Los `match` sobre BudgetOutcome no tienen `default`: una situación nueva da
+ * error hasta que tenga aquí su texto, y los tests lo cazan.
  *
  * En Twig es el global `budget_labels` (config/packages/twig.yaml):
  *
- *     {% set status = budget_labels.status(row) %}
- *     {{ status.pill }} · {{ status.tip }}
+ *     {% set situation = budget_labels.situation(row) %}
+ *     {{ situation.pill }} · {{ situation.tip }}
  *
  * Quedan fuera los textos de la configuración y de las acciones (vigencia,
  * próximos cambios de importe, avisos de solapamiento, confirmaciones y
@@ -36,8 +36,8 @@ final class BudgetLabels
     // ── Panel del dashboard ───────────────────────────────────────────────
 
     /**
-     * Pista de la cabecera del panel: el periodo y su estado. En móvil, más
-     * corta.
+     * Pista de la cabecera del panel: el periodo, si está en curso, cerrado o
+     * por empezar, y cuánto se ha cumplido. En móvil, más corta.
      *
      *   Mes en curso  «noviembre 2026 · día 11 de 30» / «día 11 de 30»
      *   Mes cerrado   «octubre 2026 · mes cerrado · cumpliste 3 de 5» / «octubre · cumpliste 3 de 5»
@@ -83,15 +83,16 @@ final class BudgetLabels
     }
 
     /**
-     * La etiqueta de estado de una fila, corta («+26 €», «272 € libres», «Sem.
-     * del 19 oct», «Te pasaste en 6»), y su tooltip con el detalle («Te has
-     * pasado · quedan 20 días»).
+     * La situación de una fila (cómo va): su etiqueta corta («+26 €», «272 €
+     * libres», «Sem. del 19 oct», «Te pasaste en 6») y su tooltip con el detalle
+     * («Te has pasado · quedan 20 días»). Es la columna «Situación» de la tabla
+     * de presupuestos.
      *
      * @return array{pill: string, tip: string}
      */
-    public function status(BudgetRow $row): array
+    public function situation(BudgetRow $row): array
     {
-        return $row->summary ? $this->summaryStatus($row) : $this->singleStatus($row);
+        return $row->summary ? $this->summarySituation($row) : $this->singleSituation($row);
     }
 
     /**
@@ -289,14 +290,14 @@ final class BudgetLabels
             // Un periodo en curso no puede estar cerrado, por venir ni resumido.
             BudgetOutcome::Running, BudgetOutcome::Met, BudgetOutcome::Exceeded, BudgetOutcome::GoalMissed,
             BudgetOutcome::Pending, BudgetOutcome::AllMet, BudgetOutcome::MostlyMet, BudgetOutcome::PartlyMet,
-            BudgetOutcome::RarelyMet => throw new \LogicException(sprintf('«Qué va a pasar» no espera el estado %s.', $current['outcome']->value)),
+            BudgetOutcome::RarelyMet => throw new \LogicException(sprintf('«Qué va a pasar» no espera la situación %s.', $current['outcome']->value)),
         };
     }
 
     // ── Interno ───────────────────────────────────────────────────────────
 
     /** @return array{pill: string, tip: string} */
-    private function singleStatus(BudgetRow $row): array
+    private function singleSituation(BudgetRow $row): array
     {
         $outcome = $row->outcome;
         $budget = $row->budget;
@@ -349,7 +350,7 @@ final class BudgetLabels
                 'tip'  => $row->usualAmount !== null ? 'Importe especial: normalmente ' . $this->money->money($row->usualAmount, $currency) : $title,
             ],
             BudgetOutcome::AllMet, BudgetOutcome::MostlyMet, BudgetOutcome::PartlyMet, BudgetOutcome::RarelyMet
-                => throw new \LogicException(sprintf('El estado %s es de un resumen, no de un periodo suelto.', $outcome->value)),
+                => throw new \LogicException(sprintf('La situación %s es de un resumen, no de un periodo suelto.', $outcome->value)),
         };
     }
 
@@ -359,7 +360,7 @@ final class BudgetLabels
      *
      * @return array{pill: string, tip: string}
      */
-    private function summaryStatus(BudgetRow $row): array
+    private function summarySituation(BudgetRow $row): array
     {
         $failed = $row->failed;
         if ($failed === []) {

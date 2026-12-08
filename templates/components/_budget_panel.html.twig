@@ -77,8 +77,8 @@
             {% endif %}
             {% set outcome = row.outcome %}
             {% set tone = outcome.tone %}
-            {# Etiqueta de estado, corta, y su tooltip con el detalle. #}
-            {% set status = budget_labels.status(row) %}
+            {# Situación: la etiqueta corta, y su tooltip con el detalle. #}
+            {% set situation = budget_labels.situation(row) %}
             {% set amount = budget_labels.amount(row) %}
 
             <a href="{{ path('budget_transactions', {id: budget.id, from: row.from.start|date('Y-m-d'), to: row.to.end|date('Y-m-d'), year: year, month: month}) }}"
@@ -89,8 +89,8 @@
 
                 <span class="budget-row__pill">
                     <span class="budget-pill text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle"
-                          data-bs-toggle="tooltip" data-bs-title="{{ status.tip }}">
-                        <i class="fa-solid {{ outcome.icon }}" aria-hidden="true"></i>{{ status.pill }}
+                          data-bs-toggle="tooltip" data-bs-title="{{ situation.tip }}">
+                        <i class="fa-solid {{ outcome.icon }}" aria-hidden="true"></i>{{ situation.pill }}
                     </span>
                 </span>
 

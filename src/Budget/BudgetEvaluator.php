@@ -334,9 +334,10 @@ class BudgetEvaluator
 
     /**
      * Un segmento de la tira. El en curso se pinta como una barra de dinero en
-     * pequeño: lleva su estado de ahora ($outcome), cuánto rellenarlo (fill: lo
-     * llevado sobre el límite, hasta 100) y dónde va la línea del límite (mark:
-     * al final si no se ha pasado; dentro si se ha pasado, como en la barra).
+     * pequeño: lleva su situación de ahora ($outcome), cuánto rellenarlo (fill:
+     * lo llevado sobre el límite, hasta 100) y dónde va la línea del límite
+     * (mark: al final si no se ha pasado; dentro si se ha pasado, como en la
+     * barra).
      *
      * @return array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome, fill: ?int, mark: ?float}
      */

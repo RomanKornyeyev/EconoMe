@@ -17,7 +17,7 @@ use App\Service\MoneyFormatter;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Textos de cómo va un presupuesto: una prueba por estado y por pantalla.
+ * Textos de cómo va un presupuesto: una prueba por situación y por pantalla.
  * Fijan los textos que había en las plantillas antes de moverlos a
  * BudgetLabels; si uno cambia, que sea a propósito.
  */
@@ -85,39 +85,39 @@ class BudgetLabelsTest extends TestCase
     public function testTeHasPasado(): void
     {
         $row = $this->row($this->budget(), BudgetOutcome::Over, ['spent' => '526.00', 'elapsed' => 37, 'daysLeft' => 20]);
-        $this->assertSame(['pill' => '+26 €', 'tip' => 'Te has pasado · quedan 20 días'], $this->labels->status($row));
+        $this->assertSame(['pill' => '+26 €', 'tip' => 'Te has pasado · quedan 20 días'], $this->labels->situation($row));
 
         $lastDay = $this->row($this->budget(), BudgetOutcome::Over, ['spent' => '696.00', 'limit' => '550.00', 'elapsed' => 100, 'daysLeft' => 1]);
-        $this->assertSame(['pill' => '+146 €', 'tip' => 'Te has pasado · queda 1 día'], $this->labels->status($lastDay));
+        $this->assertSame(['pill' => '+146 €', 'tip' => 'Te has pasado · queda 1 día'], $this->labels->situation($lastDay));
     }
 
     public function testTePasasteEnUnPeriodoCerrado(): void
     {
         $row = $this->row($this->budget(), BudgetOutcome::Exceeded, ['spent' => '1690.40', 'limit' => '1600.00']);
-        $this->assertSame(['pill' => '+90,40 €', 'tip' => 'Te pasaste'], $this->labels->status($row));
+        $this->assertSame(['pill' => '+90,40 €', 'tip' => 'Te pasaste'], $this->labels->situation($row));
     }
 
     public function testCercaYVasBien(): void
     {
         $near = $this->row($this->budget(), BudgetOutcome::Near, ['spent' => '1328.00', 'limit' => '1600.00', 'elapsed' => 37, 'daysLeft' => 20]);
-        $this->assertSame(['pill' => '272 € libres', 'tip' => 'Cerca del límite · 13,60 €/día'], $this->labels->status($near));
+        $this->assertSame(['pill' => '272 € libres', 'tip' => 'Cerca del límite · 13,60 €/día'], $this->labels->situation($near));
 
         $withRecurring = $this->row($this->budget(category: null), BudgetOutcome::OnTrack,
             ['spent' => '918.96', 'recurring' => '679.00', 'limit' => '1400.00', 'elapsed' => 37, 'daysLeft' => 20]);
-        $this->assertSame(['pill' => '481,04 € libres', 'tip' => 'Vas bien · 24,05 €/día · 679 € son recurrentes'], $this->labels->status($withRecurring));
+        $this->assertSame(['pill' => '481,04 € libres', 'tip' => 'Vas bien · 24,05 €/día · 679 € son recurrentes'], $this->labels->situation($withRecurring));
 
         $noDaysLeft = $this->row($this->budget(), BudgetOutcome::OnTrack, ['spent' => '100.00', 'elapsed' => 100]);
-        $this->assertSame(['pill' => '400 € libres', 'tip' => 'Vas bien'], $this->labels->status($noDaysLeft), 'sin días por delante, sin €/día');
+        $this->assertSame(['pill' => '400 € libres', 'tip' => 'Vas bien'], $this->labels->situation($noDaysLeft), 'sin días por delante, sin €/día');
     }
 
     public function testVasRapido(): void
     {
         $month = $this->row($this->budget(), BudgetOutcome::Fast, ['spent' => '300.00', 'elapsed' => 37, 'daysLeft' => 20]);
-        $this->assertSame(['pill' => 'Vas rápido', 'tip' => 'Llevas el 60 % y solo ha pasado el 37 % del mes'], $this->labels->status($month));
+        $this->assertSame(['pill' => 'Vas rápido', 'tip' => 'Llevas el 60 % y solo ha pasado el 37 % del mes'], $this->labels->situation($month));
 
         $week = $this->row($this->budget(frequency: Frequency::Weekly), BudgetOutcome::Fast,
             ['period' => self::period('2026-11-11', Frequency::Weekly), 'spent' => '200.00', 'elapsed' => 14, 'daysLeft' => 6]);
-        $this->assertSame('Llevas el 40 % y solo ha pasado el 14 % de la semana', $this->labels->status($week)['tip']);
+        $this->assertSame('Llevas el 40 % y solo ha pasado el 14 % de la semana', $this->labels->situation($week)['tip']);
     }
 
     public function testMetas(): void
@@ -125,44 +125,44 @@ class BudgetLabelsTest extends TestCase
         $income = $this->budget(Budget::TYPE_INCOME, category: null);
 
         $pending = $this->row($income, BudgetOutcome::GoalPending, ['spent' => '325.00', 'limit' => '1700.00', 'elapsed' => 37, 'daysLeft' => 20]);
-        $this->assertSame(['pill' => 'Faltan 1.375 €', 'tip' => 'En camino · quedan 20 días'], $this->labels->status($pending));
+        $this->assertSame(['pill' => 'Faltan 1.375 €', 'tip' => 'En camino · quedan 20 días'], $this->labels->situation($pending));
 
         $over = $this->row($income, BudgetOutcome::GoalReached, ['spent' => '1950.00', 'limit' => '1700.00']);
-        $this->assertSame(['pill' => '+250 € sobre la meta', 'tip' => '¡Meta alcanzada!'], $this->labels->status($over));
+        $this->assertSame(['pill' => '+250 € sobre la meta', 'tip' => '¡Meta alcanzada!'], $this->labels->situation($over));
 
         $exact = $this->row($income, BudgetOutcome::GoalReached, ['spent' => '1700.00', 'limit' => '1700.00']);
-        $this->assertSame('Meta alcanzada', $this->labels->status($exact)['pill']);
+        $this->assertSame('Meta alcanzada', $this->labels->situation($exact)['pill']);
 
         $missed = $this->row($income, BudgetOutcome::GoalMissed, ['spent' => '1500.00', 'limit' => '1700.00']);
-        $this->assertSame(['pill' => 'Faltaron 200 €', 'tip' => 'No alcanzada'], $this->labels->status($missed));
+        $this->assertSame(['pill' => 'Faltaron 200 €', 'tip' => 'No alcanzada'], $this->labels->situation($missed));
     }
 
     public function testCumplido(): void
     {
         $surplus = $this->row($this->budget(), BudgetOutcome::Met, ['spent' => '480.00']);
-        $this->assertSame(['pill' => '20 € de sobra', 'tip' => '¡Cumplido!'], $this->labels->status($surplus));
+        $this->assertSame(['pill' => '20 € de sobra', 'tip' => '¡Cumplido!'], $this->labels->situation($surplus));
 
         $exact = $this->row($this->budget(), BudgetOutcome::Met, ['spent' => '500.00']);
-        $this->assertSame('Justo en el límite', $this->labels->status($exact)['pill']);
+        $this->assertSame('Justo en el límite', $this->labels->situation($exact)['pill']);
     }
 
     public function testEnCursoYPorEmpezar(): void
     {
         $quarter = $this->row($this->budget(frequency: Frequency::Quarterly), BudgetOutcome::Running,
             ['period' => self::period('2026-11-11', Frequency::Quarterly), 'spent' => '30.00', 'limit' => '300.00', 'elapsed' => 45]);
-        $this->assertSame(['pill' => 'En curso', 'tip' => 'Se evalúa al terminar oct–dic 2026'], $this->labels->status($quarter));
+        $this->assertSame(['pill' => 'En curso', 'tip' => 'Se evalúa al terminar oct–dic 2026'], $this->labels->situation($quarter));
 
         $pending = $this->row($this->budget(), BudgetOutcome::Pending, ['period' => self::period('2026-12-01')]);
-        $this->assertSame(['pill' => 'Por empezar', 'tip' => 'Aún no ha empezado'], $this->labels->status($pending));
+        $this->assertSame(['pill' => 'Por empezar', 'tip' => 'Aún no ha empezado'], $this->labels->situation($pending));
 
         $special = $this->row($this->budget(), BudgetOutcome::Pending, ['period' => self::period('2026-12-01'), 'limit' => '150.00', 'usualAmount' => '80.00']);
-        $this->assertSame('Importe especial: normalmente 80,00 €', $this->labels->status($special)['tip']);
+        $this->assertSame('Importe especial: normalmente 80,00 €', $this->labels->situation($special)['tip']);
     }
 
-    public function testUnEstadoDeResumenEnUnPeriodoSueltoEsUnError(): void
+    public function testUnaSituacionDeResumenEnUnPeriodoSueltoEsUnError(): void
     {
         $this->expectException(\LogicException::class);
-        $this->labels->status($this->row($this->budget(), BudgetOutcome::AllMet));
+        $this->labels->situation($this->row($this->budget(), BudgetOutcome::AllMet));
     }
 
     // ── Etiqueta y tooltip de una tira ────────────────────────────────────
@@ -170,17 +170,17 @@ class BudgetLabelsTest extends TestCase
     public function testTiraTodoCumplido(): void
     {
         $row = $this->summary($this->budget(frequency: Frequency::Weekly), BudgetOutcome::AllMet, 4, 4);
-        $this->assertSame(['pill' => '¡Todos cumplidos!', 'tip' => '¡Todos cumplidos!'], $this->labels->status($row));
+        $this->assertSame(['pill' => '¡Todos cumplidos!', 'tip' => '¡Todos cumplidos!'], $this->labels->situation($row));
     }
 
     public function testTiraConUnFallo(): void
     {
         $week = $this->summary($this->budget(frequency: Frequency::Weekly), BudgetOutcome::PartlyMet, 3, 4,
             [self::period('2026-10-19', Frequency::Weekly)]);
-        $this->assertSame(['pill' => 'Sem. del 19 oct', 'tip' => 'Te pasaste en la semana del 19 oct 2026'], $this->labels->status($week));
+        $this->assertSame(['pill' => 'Sem. del 19 oct', 'tip' => 'Te pasaste en la semana del 19 oct 2026'], $this->labels->situation($week));
 
         $month = $this->summary($this->budget(Budget::TYPE_INCOME), BudgetOutcome::MostlyMet, 9, 10, [self::period('2026-08-01')]);
-        $this->assertSame(['pill' => 'Agosto', 'tip' => 'No llegaste en agosto 2026'], $this->labels->status($month));
+        $this->assertSame(['pill' => 'Agosto', 'tip' => 'No llegaste en agosto 2026'], $this->labels->situation($month));
     }
 
     public function testTiraConVariosFallos(): void
@@ -189,15 +189,15 @@ class BudgetLabelsTest extends TestCase
 
         $two = $this->summary($weekly, BudgetOutcome::PartlyMet, 2, 4,
             [self::period('2026-10-05', Frequency::Weekly), self::period('2026-10-19', Frequency::Weekly)]);
-        $this->assertSame(['pill' => 'Te pasaste en 2', 'tip' => 'Te pasaste en: sem. del 5 oct y sem. del 19 oct'], $this->labels->status($two));
+        $this->assertSame(['pill' => 'Te pasaste en 2', 'tip' => 'Te pasaste en: sem. del 5 oct y sem. del 19 oct'], $this->labels->situation($two));
 
         $three = $this->summary($this->budget(Budget::TYPE_INCOME), BudgetOutcome::PartlyMet, 7, 10,
             [self::period('2026-02-01'), self::period('2026-05-01'), self::period('2026-10-01')]);
-        $this->assertSame('No llegaste en: febrero, mayo y octubre', $this->labels->status($three)['tip']);
+        $this->assertSame('No llegaste en: febrero, mayo y octubre', $this->labels->situation($three)['tip']);
 
         $many = $this->summary($weekly, BudgetOutcome::RarelyMet, 3, 10,
             array_map(fn (int $i) => self::period('2026-01-05', Frequency::Weekly)->offset($i), range(0, 6)));
-        $this->assertSame(['pill' => 'Te pasaste en 7', 'tip' => 'Te pasaste en 7 de 10 semanas'], $this->labels->status($many), 'más de 6: solo el número');
+        $this->assertSame(['pill' => 'Te pasaste en 7', 'tip' => 'Te pasaste en 7 de 10 semanas'], $this->labels->situation($many), 'más de 6: solo el número');
     }
 
     // ── Cifra, barra y segmentos ──────────────────────────────────────────
@@ -378,7 +378,7 @@ class BudgetLabelsTest extends TestCase
             $this->labels->previewEffect($income, $current(BudgetOutcome::GoalPending, '1825.00', 37), '5000'));
     }
 
-    public function testQueVaAPasarNoEsperaEstadosCerrados(): void
+    public function testQueVaAPasarNoEsperaSituacionesCerradas(): void
     {
         $this->expectException(\LogicException::class);
         $this->labels->previewEffect($this->budget(), ['outcome' => BudgetOutcome::Met, 'spent' => '1.00', 'percent' => 0, 'elapsed' => 0], '500');

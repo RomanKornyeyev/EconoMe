@@ -22,8 +22,8 @@ final class MoneyFormatter
 
     /**
      * «526 €», «109,36 €»: sin «,00» si es redondo y con céntimos si los tiene.
-     * Así una cifra compacta nunca contradice al estado (500,40 de 500 se ve
-     * pasado).
+     * Así una cifra compacta nunca contradice a la situación (500,40 de 500 se
+     * ve pasado).
      */
     public function moneyShort(string|int|float|null $amount, string $currency): string
     {

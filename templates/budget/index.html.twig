@@ -127,7 +127,7 @@
                 </select>
             </div>
             <div class="col-6 col-lg">
-                <label class="form-label small mb-1" for="bf-status">Situación</label>
+                <label class="form-label small mb-1" for="bf-status">Estado</label>
                 <select name="status" id="bf-status" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="">Todas</option>
                     <option value="active" {{ filters.status == 'active' ? 'selected' }}>Vigentes</option>
@@ -186,11 +186,11 @@
                     <tr>
                         <th class="text-muted small text-uppercase fw-normal">Presupuesto</th>
                         <th class="text-muted small text-uppercase fw-normal">Frecuencia</th>
-                        <th class="text-muted small text-uppercase fw-normal">Situación</th>
+                        <th class="text-muted small text-uppercase fw-normal">Estado</th>
                         <th class="text-muted small text-uppercase fw-normal text-end">Importe</th>
                         <th class="text-muted small text-uppercase fw-normal budget-table__bar">Progreso</th>
                         <th><span class="visually-hidden">Cifra del periodo</span></th>
-                        <th class="text-muted small text-uppercase fw-normal">Estado</th>
+                        <th class="text-muted small text-uppercase fw-normal">Situación</th>
                         <th class="text-muted small text-uppercase fw-normal text-end">Acciones</th>
                     </tr>
                 </thead>
@@ -206,7 +206,7 @@
                         {% endif %}
                         {% set showUrl = path('budget_show', {id: budget.id, year: year, month: month}) %}
                         {% set next = bm.next_change(budget, today, true) %}
-                        {% set status = budget_labels.status(row) %}
+                        {% set situation = budget_labels.situation(row) %}
                         {% set amount = budget_labels.amount(row) %}
                         {% set tone = row.outcome.tone %}
                         <tr class="budget-table__row" data-action="click->budget-modal#openRow" data-budget-modal-url-param="{{ showUrl }}">
@@ -220,7 +220,7 @@
                                 </div>
                             </td>
                             <td class="small">{{ budget.frequency.label }}</td>
-                            <td class="small">{{ _self.situation(budget, today) }}</td>
+                            <td class="small">{{ _self.lifecycle(budget, today) }}</td>
                             <td class="text-end text-nowrap">
                                 {{ budget.schedule.amountAt(budget.referencePeriod(today))|money(currency) }}
                                 {# Lo que devuelve la macro es HTML: no pasarlo por trim, que lo
@@ -241,8 +241,8 @@
                             </td>
                             <td>
                                 <span class="budget-pill text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle"
-                                      data-bs-toggle="tooltip" data-bs-title="{{ status.tip }}">
-                                    <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ status.pill }}
+                                      data-bs-toggle="tooltip" data-bs-title="{{ situation.tip }}">
+                                    <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ situation.pill }}
                                 </span>
                             </td>
                             <td class="text-end">{{ _self.actions(budget, showUrl, canEdit) }}</td>
@@ -263,7 +263,7 @@
                         <h6 class="budget-group__title">{{ bm.group_title(budget) }}</h6>
                     </div>
                 {% endif %}
-                {% set status = budget_labels.status(row) %}
+                {% set situation = budget_labels.situation(row) %}
                 {% set amount = budget_labels.amount(row) %}
                 {% set tone = row.outcome.tone %}
                 <button type="button" class="list-group-item list-group-item-action py-3"
@@ -273,7 +273,7 @@
                         {{ bm.dot(budget) }}
                         <span class="fw-semibold text-truncate">{{ budget.name }}</span>
                         <span class="budget-pill ms-auto text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle">
-                            <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ status.pill }}
+                            <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ situation.pill }}
                         </span>
                     </span>
                     <span class="d-block small text-body-secondary mt-1 mb-2">
@@ -327,10 +327,11 @@
 {% endif %}
 {% endblock %}
 
-{# Situación de una fila de la tabla, hoy: vigente, por empezar o finalizado;
-   los mismos tres que el filtro «Situación». Sin fechas: la vigencia ya va
-   bajo el nombre. #}
-{% macro situation(budget, today) %}
+{# Columna «Estado» de una fila de la tabla: en qué punto de su vida está hoy
+   (vigente, por empezar o finalizado), los mismos tres que el filtro
+   «Estado». Sin fechas: la vigencia ya va bajo el nombre. Cómo va el periodo
+   es la columna «Situación» (budget_labels.situation()). #}
+{% macro lifecycle(budget, today) %}
     {% if budget.isUpcoming(today) %}
         <div class="text-nowrap text-info-emphasis"><i class="fa-solid fa-clock me-1" aria-hidden="true"></i>Por empezar</div>
     {% elseif budget.hasEnded(today) %}

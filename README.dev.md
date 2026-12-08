@@ -12,10 +12,20 @@ Límites de gasto y metas de ingreso por cuenta. El diseño completo (reglas,
 decisiones y alternativas descartadas) está en `claude/presupuestos.md`; aquí,
 solo lo que hay que saber para tocar el código.
 
+**Vocabulario.** La pantalla, la ficha y el código usan las mismas palabras; si
+algo nuevo encaja en una, que se llame así:
+
+| Palabra | Qué es | Código |
+|---|---|---|
+| **Estado** | Ciclo de vida hoy: vigente, por empezar, finalizado (columna y filtro «Estado») | `Budget::isUpcoming()` / `hasEnded()`, `BudgetFilter::STATUS_*` |
+| **Situación** | Cómo va o cómo quedó: vas bien, vas rápido, te has pasado, ¡cumplido!… (columna «Situación», etiqueta del panel) | `BudgetOutcome`, `BudgetLabels::situation()` |
+| Estado de un cambio de importe | Vigente, programado o anterior (historial de importes) | `AmountChange::status()` |
+| Estado de un segmento | Cumplido, no cumplido, en curso, por venir o hueco (tira) | `BudgetRow::SEGMENT_*` |
+
 - **`src/Budget/`**: `BudgetPeriod` (periodos de calendario: semana de lunes a
   domingo, mes, trimestre natural…), `AmountSchedule` (tramos de importe con sus
   invariantes: es el único sitio que las garantiza), `BudgetEvaluator` (lo llevado
-  por periodo y su estado, en una sola consulta por cuenta:
+  por periodo y su situación, en una sola consulta por cuenta:
   `TransactionRepository::dailyTotalsByCategory`) y `BudgetEditor` (crear,
   unicidad y editar fechas e importe con su «Qué va a pasar»). Tests en
   `tests/Budget/`.
@@ -70,8 +80,8 @@ solo lo que hay que saber para tocar el código.
   periodo en el detalle y la línea del periodo en curso de «Qué va a pasar»).
   En Twig es el global `budget_labels`.
   - Devuelve texto plano, nunca HTML: Twig lo escapa y pone el formato.
-  - Sus `match` sobre `BudgetOutcome` no tienen `default`: un estado nuevo da
-    error hasta tener texto, y `tests/Budget/BudgetLabelsTest.php` lo caza.
+  - Sus `match` sobre `BudgetOutcome` no tienen `default`: una situación nueva
+    da error hasta tener texto, y `tests/Budget/BudgetLabelsTest.php` lo caza.
   - Fuera quedan los textos de configuración y acciones (vigencia, próximos
     cambios, solapamiento, confirmaciones, flash).
 - **Importes: `App\Service\MoneyFormatter`**, también como filtros de Twig:

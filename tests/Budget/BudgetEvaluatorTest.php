@@ -90,7 +90,7 @@ class BudgetEvaluatorTest extends TestCase
         self::fail("No hay fila para $name");
     }
 
-    public function testMesEnCursoEstadosOrdenYKpi(): void
+    public function testMesEnCursoSituacionesOrdenYKpi(): void
     {
         $budgets = [
             $this->budget('expense', Frequency::Monthly, $this->category(self::RESTAURANTES, 'Restaurantes'), '2026-01-01', ['2026-01-01' => '80']),
@@ -382,7 +382,7 @@ class BudgetEvaluatorTest extends TestCase
         $this->assertSame(BudgetOutcome::Running, $row->outcome);
         $this->assertSame('2026-11-30', $row->period()->key());
         $this->assertSame(['none', 'none', 'none', 'none', 'none', 'open'], array_column($row->segments, 'state'));
-        $this->assertSame([BudgetOutcome::OnTrack, 25], [$row->segments[5]['outcome'], $row->segments[5]['fill']], 'el relleno, con su estado de ahora');
+        $this->assertSame([BudgetOutcome::OnTrack, 25], [$row->segments[5]['outcome'], $row->segments[5]['fill']], 'el relleno, con su situación de ahora');
         $this->assertSame(1, $panel->runningCount());
     }
 

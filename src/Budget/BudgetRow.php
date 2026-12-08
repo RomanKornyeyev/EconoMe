@@ -41,8 +41,9 @@ final class BudgetRow
      * @param list<array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome, fill: ?int, mark: ?float}> $segments
      *        cada periodo de la vista, en orden, con su estado (SEGMENT_*); en
      *        los huecos, spent y limit van a 0. El en curso lleva además su
-     *        estado de ahora (outcome), su relleno (fill, % hasta 100) y dónde va
-     *        la línea del límite (mark, como limitMark()); el resto, null
+     *        situación de ahora (outcome), su relleno (fill, % hasta 100) y
+     *        dónde va la línea del límite (mark, como limitMark()); el resto,
+     *        null
      */
     public function __construct(
         public readonly Budget $budget,

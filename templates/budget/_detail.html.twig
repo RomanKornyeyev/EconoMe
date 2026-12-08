@@ -29,13 +29,13 @@
 {# Barra o tira de una fila, su cifra y su etiqueta, como en la tabla. #}
 {% macro progress(row) %}
     {% import 'budget/_macros.html.twig' as bm %}
-    {% set status = budget_labels.status(row) %}
+    {% set situation = budget_labels.situation(row) %}
     {% set amount = budget_labels.amount(row) %}
     {% set tone = row.outcome.tone %}
     <div class="d-flex align-items-center gap-2 mb-2">
         <span class="small"><strong>{{ amount.strong }}</strong> <span class="text-body-secondary">{{ amount.rest }}</span></span>
         <span class="budget-pill ms-auto text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle">
-            <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ status.pill }}
+            <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ situation.pill }}
         </span>
     </div>
     {% if row.hasStrip %}
@@ -43,7 +43,7 @@
     {% else %}
         {{ bm.bar(row.barPercent, tone, budget_labels.barLabel(row), row.limitMark) }}
     {% endif %}
-    <p class="small text-body-secondary mt-2 mb-0">{{ status.tip }}</p>
+    <p class="small text-body-secondary mt-2 mb-0">{{ situation.tip }}</p>
 {% endmacro %}
 
 <div class="modal-header px-4">

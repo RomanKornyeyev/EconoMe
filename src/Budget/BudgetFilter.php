@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\InputBag;
 
 /**
  * Filtros de la tabla de la página «Presupuestos»: tipo, frecuencia, categoría y
- * situación. El periodo no es un filtro: lo decide BudgetEvaluator::panel().
+ * estado. El periodo no es un filtro: lo decide BudgetEvaluator::panel().
  *
  * Se leen de la query ya saneados: lo que no existe en la cuenta (una categoría
  * ajena, una frecuencia inventada) se descarta en vez de filtrar por ello.
@@ -21,7 +21,7 @@ final class BudgetFilter
     /** category=account: los de toda la cuenta. */
     public const ACCOUNT_WIDE = 'account';
 
-    /** Situación hoy: vigentes, por empezar o finalizados. */
+    /** Estado hoy: vigentes, por empezar o finalizados. */
     public const STATUS_ACTIVE = 'active';
     public const STATUS_UPCOMING = 'upcoming';
     public const STATUS_FINISHED = 'finished';
