@@ -10,8 +10,8 @@
   - «Qué va a pasar», de las dos cosas, que budget-modal pide al servidor al
     escribir o cambiar algo (budget_preview).
 
-  El historial (budget/_amount_history.html.twig) y el pie con eliminar
-  (budget/_modal_footer.html.twig) los comparte con el detalle.
+  El historial va en budget/_amount_history.html.twig, y el pie con eliminar
+  (budget/_modal_footer.html.twig) lo comparte con el detalle.
 
   Variables (BudgetController::editView()):
     - form:      BudgetEditType
@@ -114,7 +114,7 @@
 
 <div class="modal-body px-4 pt-0">
     <div class="small fw-semibold mb-2">Historial de importes</div>
-    {% include 'budget/_amount_history.html.twig' with {budget: budget, changes: changes, current: current, removable: true} only %}
+    {% include 'budget/_amount_history.html.twig' with {budget: budget, changes: changes, current: current} only %}
     <p class="small text-body-secondary mb-0">Se puede quitar un cambio del periodo en curso o posterior. Los anteriores solo se corrigen con «Todo el historial».</p>
 </div>
 

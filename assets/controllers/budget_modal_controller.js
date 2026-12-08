@@ -6,6 +6,11 @@ const SPINNER = '<div class="modal-body p-5 text-center"><span class="spinner-bo
 /** Retardo del resumen «Qué va a pasar» mientras se escribe el importe. */
 const PREVIEW_DELAY = 250;
 
+/** Hueco mínimo entre dos cifras de las llaves de importe del detalle, en px. */
+const SPAN_LABEL_GAP = 6;
+/** Lo que una cifra desplazada tiene que seguir bajo su llave, en px. */
+const SPAN_LABEL_ANCHOR = 8;
+
 /**
  * Modal de la página de presupuestos: detalle, alta y edición (fechas e importe).
  *
@@ -19,6 +24,11 @@ const PREVIEW_DELAY = 250;
  *
  * Al guardar no se pinta nada: el servidor deja el flash y se recarga la página.
  * Un 422 devuelve el formulario con sus errores.
+ *
+ * Los tooltips de Bootstrap del contenido (los segmentos de la tira y las llaves
+ * de importe del detalle) se inician al pintarlo y se cierran al cambiarlo:
+ * tooltips.js solo inicia los que hay en la página al cargarla. Las cifras de
+ * las llaves se colocan midiendo (#fitSpans).
  *
  * En la edición, además:
  *   · «Qué va a pasar» se pide al servidor (budget_preview) al escribir o al
@@ -44,6 +54,7 @@ export default class extends Controller {
   #previewSeq = 0;  // ídem para el resumen
   #previewTimer = null;
   #dirty = false;   // algo se guardó sin recargar (post): recargar al cerrar
+  #spansObserver = null;
 
   connect() {
     this.modalTarget.addEventListener('hidden.bs.modal', this.#onHidden);
@@ -52,12 +63,14 @@ export default class extends Controller {
   disconnect() {
     this.modalTarget.removeEventListener('hidden.bs.modal', this.#onHidden);
     clearTimeout(this.#previewTimer);
+    this.#disposeTooltips();
+    this.#spansObserver?.disconnect();
   }
 
   /** Botón de ver detalle, de alta o de editar: abre su contenido en el modal. */
   async open({ params }) {
     const seq = ++this.#seq;
-    this.contentTarget.innerHTML = SPINNER;
+    this.#setContent(SPINNER);
     window.bootstrap.Modal.getOrCreateInstance(this.modalTarget).show();
 
     try {
@@ -265,7 +278,11 @@ export default class extends Controller {
   }
 
   #render(html) {
-    this.contentTarget.innerHTML = html;
+    this.#setContent(html);
+    for (const element of this.contentTarget.querySelectorAll('[data-bs-toggle="tooltip"]')) {
+      window.bootstrap.Tooltip.getOrCreateInstance(element);
+    }
+    this.#fitSpans();
     this.toggleScope();
     this.syncPeriods();
     // Tras un 422 el formulario vuelve con lo que se había puesto (importe o
@@ -279,16 +296,81 @@ export default class extends Controller {
   }
 
   #error(message) {
-    this.contentTarget.innerHTML = `
+    this.#setContent(`
       <div class="modal-header">
         <h5 class="modal-title" id="budgetModalLabel">Presupuesto</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
-      <div class="modal-body p-4"><p class="text-danger text-center mb-0"></p></div>`;
+      <div class="modal-body p-4"><p class="text-danger text-center mb-0"></p></div>`);
     this.contentTarget.querySelector('p').textContent = message;
   }
 
+  /** Cambia el contenido del modal sin dejar tooltips abiertos y huérfanos. */
+  #setContent(html) {
+    this.#disposeTooltips();
+    this.#spansObserver?.disconnect();
+    this.contentTarget.innerHTML = html;
+  }
+
+  /**
+   * Cifras de las llaves de importe del detalle («500 €» bajo enero–mayo). Van
+   * centradas en su llave, aunque no quepan, pero sin salirse de la tira. Si
+   * una pisaría a otra, se aparta a un lado mientras siga en parte bajo su
+   * llave; si no hay sitio, se oculta (queda en el tooltip de la llave y en
+   * «Importes»). Se colocan primero la del periodo en curso y después las de
+   * las llaves más anchas, así que las que se apartan o se pierden son las de
+   * las llaves estrechas. Depende del ancho: se rehace al cambiar (al abrirse
+   * el modal, al girar el móvil).
+   */
+  #fitSpans() {
+    const spans = this.contentTarget.querySelector('.budget-spans');
+    if (!spans) return;
+
+    const fit = () => {
+      const labels = [...spans.querySelectorAll('.budget-spans__label')];
+      for (const label of labels) {
+        label.style.transform = '';
+        label.style.visibility = '';
+      }
+      const bounds = spans.getBoundingClientRect();
+      const order = labels
+        .map(label => ({ label, current: label.closest('.budget-spans__item--current') !== null, width: label.parentElement.offsetWidth }))
+        .sort((a, b) => (b.current - a.current) || (b.width - a.width));
+
+      const placed = [];
+      for (const { label } of order) {
+        const box = label.getBoundingClientRect();
+        const anchor = label.parentElement.getBoundingClientRect();
+        const width = box.width;
+        // Dónde puede empezar: centrada, o justo a un lado de cada una ya puesta.
+        const left = [box.left, ...placed.flatMap(other => [other.left - SPAN_LABEL_GAP - width, other.right + SPAN_LABEL_GAP])]
+          .map(start => Math.min(Math.max(start, bounds.left), bounds.right - width))
+          .filter(start => start < anchor.right - SPAN_LABEL_ANCHOR && start + width > anchor.left + SPAN_LABEL_ANCHOR)
+          .filter(start => !placed.some(other => start < other.right + SPAN_LABEL_GAP && start + width > other.left - SPAN_LABEL_GAP))
+          .sort((a, b) => Math.abs(a - box.left) - Math.abs(b - box.left))[0];
+
+        if (left === undefined) {
+          label.style.visibility = 'hidden';
+          continue;
+        }
+        if (left !== box.left) label.style.transform = `translateX(${left - box.left}px)`;
+        placed.push({ left, right: left + width });
+      }
+    };
+
+    // Avisa nada más observar y cada vez que cambia el ancho.
+    this.#spansObserver = new ResizeObserver(fit);
+    this.#spansObserver.observe(spans);
+  }
+
+  #disposeTooltips() {
+    for (const element of this.contentTarget.querySelectorAll('[data-bs-toggle="tooltip"]')) {
+      window.bootstrap.Tooltip.getInstance(element)?.dispose();
+    }
+  }
+
   #onHidden = () => {
+    this.#disposeTooltips();
     if (this.#dirty) window.location.reload();
   };
 }

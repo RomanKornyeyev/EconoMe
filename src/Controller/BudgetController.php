@@ -15,6 +15,7 @@ use App\Form\BudgetEditType;
 use App\Form\BudgetType;
 use App\Pagination\PageSize;
 use App\Repository\BudgetRepository;
+use App\Repository\TransactionRepository;
 use App\Service\AccountService;
 use Doctrine\ORM\EntityManagerInterface;
 use Knp\Component\Pager\PaginatorInterface;
@@ -45,12 +46,19 @@ class BudgetController extends AbstractController
     /** Pocos presupuestos por cuenta: con 25 casi nunca hace falta paginar. */
     private const PER_PAGE_DEFAULT = 25;
 
+    /**
+     * Movimientos que lista el detalle, los más recientes. Un «toda la cuenta»
+     * de un año entero puede tener miles: el resto, con «Abrir en Movimientos».
+     */
+    private const DETAIL_MOVEMENTS = 50;
+
     public function __construct(
         private AccountService $accountService,
         private BudgetRepository $budgetRepo,
         private BudgetEditor $editor,
         private BudgetEvaluator $evaluator,
         private EntityManagerInterface $em,
+        private TransactionRepository $transactionRepo,
     ) {}
 
     // ── Tabla ────────────────────────────────────────────────────────────────
@@ -122,8 +130,9 @@ class BudgetController extends AbstractController
 
     /**
      * Detalle de un presupuesto (modal), desde la tabla: cómo va ahora, cómo fue
-     * en el periodo que se mira, con su desglose, y su historial de importes.
-     * Sin XHR no hay página que pintar: a la tabla, en ese periodo.
+     * en el periodo que se mira y, en pestañas, sus periodos, su historial de
+     * importes y sus movimientos. Sin XHR no hay página que pintar: a la tabla,
+     * en ese periodo.
      */
     #[Route('/{id}', name: 'show', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function show(Budget $budget, Request $request): Response
@@ -139,18 +148,28 @@ class BudgetController extends AbstractController
         }
 
         $panel = $this->evaluator->panel($account, [$budget], $year, $month, $today);
+        $view = $panel->rows[0] ?? null;
+
+        // Pestaña «Movimientos»: los de la vigencia dentro de la vista.
+        $movements = null;
+        if ($view !== null) {
+            [$first, $last] = $view->validityInView();
+            $movements = ['from' => $first->start, 'to' => $last->end]
+                + $this->transactionRepo->forBudget($budget, $first->start, $last->end, self::DETAIL_MOVEMENTS);
+        }
 
         return new JsonResponse([
             'ok'   => true,
             'body' => $this->renderView('budget/_detail.html.twig', [
                 'budget'    => $budget,
                 'now'       => $this->evaluator->current($account, [$budget], $today)[$budget->getId()],
-                'view'      => $panel->rows[0] ?? null,
+                'view'      => $view,
                 'viewLabel' => $panel->label,
                 'year'      => $year,
                 'month'     => $month,
                 'current'   => $budget->periodAt($today),
                 'changes'   => $budget->getSchedule()->changes(),
+                'movements' => $movements,
                 'canEdit'   => $this->isGranted('ACCOUNT_EDIT', $account),
                 'today'     => $today,
             ]),

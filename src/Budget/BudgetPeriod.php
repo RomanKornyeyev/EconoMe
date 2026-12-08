@@ -18,7 +18,8 @@ use App\Enum\Frequency;
 final class BudgetPeriod
 {
     private const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-    private const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    /** Pública para las fechas cortas de Twig («08 dic»), con las mismas abreviaturas. */
+    public const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
     private function __construct(
         public readonly Frequency $frequency,
@@ -215,6 +216,20 @@ final class BudgetPeriod
     public function name(): string
     {
         return $this->frequency === Frequency::Monthly ? self::MONTHS[$this->monthIndex()] : $this->labelWithoutYear();
+    }
+
+    /**
+     * Rótulo bajo su segmento de la tira, en el detalle: la inicial del mes
+     * («E», «F»…), el día en que empieza la semana («7 dic»), «ene–mar»,
+     * «jul–dic», «2026».
+     */
+    public function axisLabel(): string
+    {
+        return match ($this->frequency) {
+            Frequency::Monthly => mb_strtoupper(mb_substr(self::MONTHS[$this->monthIndex()], 0, 1)),
+            Frequency::Weekly  => $this->dayMonth($this->start),
+            default            => $this->labelWithoutYear(),
+        };
     }
 
     /** «en octubre», «en la sem. del 19 oct», «en oct–dic», «en 2025». */

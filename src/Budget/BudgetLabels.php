@@ -3,6 +3,7 @@
 namespace App\Budget;
 
 use App\Entity\Budget;
+use App\Enum\Frequency;
 use App\Service\MoneyFormatter;
 
 /**
@@ -120,6 +121,21 @@ final class BudgetLabels
     }
 
     /**
+     * Lo que sigue a la cifra de un resumen donde cabe, en el detalle: «10 de 11
+     * meses **cumplidos**», «3 de 4 semanas **cumplidas**». Vacío si la fila no
+     * es un resumen.
+     */
+    public function metSuffix(BudgetRow $row): string
+    {
+        if (!$row->summary) {
+            return '';
+        }
+        $word = $row->budget->getFrequency() === Frequency::Weekly ? 'cumplida' : 'cumplido';
+
+        return $row->closed === 1 ? $word : $word . 's';
+    }
+
+    /**
      * Texto accesible de la barra o la tira: «105 % del límite», «3 de 4
      * cumplidos». La tira de un periodo cuenta sus segmentos cerrados, si hay
      * alguno; si no, lo del periodo.
@@ -172,9 +188,10 @@ final class BudgetLabels
     }
 
     /**
-     * Resultado de un periodo de la tira, para el desglose del detalle
-     * (budget/_detail.html.twig): «Cumplido», «+90 €», «Faltaron 200 €» o, el
-     * en curso, cómo va («Vas rápido»). Con su tono de Bootstrap.
+     * Resultado de un periodo, para la pestaña «Periodos» del detalle
+     * (budget/_detail.html.twig, BudgetRow::startedPeriods()): «Cumplido»,
+     * «+90 €», «Faltaron 200 €» o, el en curso, cómo va («Vas rápido»). Con su
+     * tono de Bootstrap.
      *
      * @param array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome} $segment
      * @return array{label: string, tone: string}

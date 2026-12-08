@@ -9,12 +9,19 @@
 
   Se usa con embed: el botón principal lo pone cada modal (block primary).
 
-  Variables: budget
+  Variables:
+    - budget
+    - delimited: con la raya de arriba de Bootstrap, como la de la cabecera
+      (el detalle, cuyo contenido acaba en una lista). Sin ella, el pie sigue
+      al formulario (la edición).
 #}
 {% import 'budget/_macros.html.twig' as bm %}
+{% set delimited = delimited ?? false %}
 
-<div class="modal-footer border-0 px-4 pb-4 pt-2">
-    <div class="d-flex flex-wrap align-items-center gap-2 w-100" data-budget-pane="actions">
+{# Delimitado: el padding vertical de Bootstrap (.75rem) y sin el margen que
+   pone a cada hijo, para que los botones queden alineados con el contenido. #}
+<div class="modal-footer {{ delimited ? 'px-4' : 'border-0 px-4 pb-4 pt-2' }}">
+    <div class="d-flex flex-wrap align-items-center gap-2 w-100{{ delimited ? ' m-0' }}" data-budget-pane="actions">
         <button type="button" class="btn btn-sm btn-outline-danger"
                 data-action="budget-modal#showPane" data-budget-modal-pane-param="delete">
             <i class="fa-solid fa-trash me-1" aria-hidden="true"></i>Eliminar
@@ -23,7 +30,7 @@
     </div>
 
     <form method="post" action="{{ path('budget_delete', {id: budget.id}) }}"
-          class="w-100" data-budget-pane="delete" hidden>
+          class="w-100{{ delimited ? ' m-0' }}" data-budget-pane="delete" hidden>
         <input type="hidden" name="_token" value="{{ csrf_token('budget_delete' ~ budget.id) }}">
         <p class="small mb-2">{{ bm.delete_message(budget) }}</p>
         <div class="d-flex gap-2">

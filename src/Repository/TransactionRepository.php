@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\Account;
+use App\Entity\Budget;
 use App\Entity\Category;
 use App\Entity\RecurringTransaction;
 use App\Entity\Transaction;
@@ -374,6 +375,41 @@ class TransactionRepository extends ServiceEntityRepository
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * Movimientos que cuentan en un presupuesto entre dos fechas (la pestaña
+     * «Movimientos» de su detalle): los de su tipo y, si no es de toda la cuenta,
+     * de su categoría. Es el criterio de BudgetEvaluator, y el mismo filtro que
+     * pone budget_transactions en la lista de movimientos.
+     *
+     * @return array{count: int, latest: list<Transaction>} cuántos hay y los
+     *         `limit` más recientes, del más reciente al más antiguo
+     */
+    public function forBudget(Budget $budget, \DateTimeInterface $from, \DateTimeInterface $to, int $limit): array
+    {
+        $query = $this->createQueryBuilder('t')
+            ->where('t.account = :account')
+            ->andWhere('t.type = :type')
+            ->andWhere('t.date >= :from')
+            ->andWhere('t.date <= :to')
+            ->setParameter('account', $budget->getAccount())
+            ->setParameter('type', $budget->getType())
+            ->setParameter('from', $from)
+            ->setParameter('to', $to);
+        if (!$budget->isAccountWide()) {
+            $query->andWhere('t.category = :category')->setParameter('category', $budget->getCategory());
+        }
+
+        $count = (int) (clone $query)->select('COUNT(t.id)')->getQuery()->getSingleScalarResult();
+        $latest = $count === 0 ? [] : $query
+            ->orderBy('t.date', 'DESC')
+            ->addOrderBy('t.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return ['count' => $count, 'latest' => $latest];
     }
 
     /**

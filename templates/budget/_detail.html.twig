@@ -2,14 +2,25 @@
   Partial AJAX: detalle de un presupuesto (modal), desde la tabla de la página.
   Diseño en claude/presupuestos.md §5.2.
 
-  Tres bloques:
+  De arriba abajo:
+    - Cabecera: el nombre y el importe de ahora («550 € al mes»).
     - Ahora: su periodo de referencia (el en curso; si aún no ha empezado o ya
-      terminó, lo dice). El detalle que en el panel va en el tooltip, aquí a la
-      vista.
+      terminó, lo dice), con la cifra en grande y, a la vista, el detalle que
+      en el panel va en el tooltip.
     - El periodo que se mira en la tabla («2026», «noviembre 2026»): su barra o
-      su tira, como en la tabla, y con tira el desglose periodo a periodo.
-    - Historial de importes, solo lectura (para cambiarlo, «Editar»).
-  El pie, con eliminar, es el de la edición (budget/_modal_footer.html.twig).
+      su tira. Bajo la tira, el rótulo de cada periodo y las llaves de los
+      tramos de importe («500 €» de enero a mayo, «550 €» de junio en
+      adelante), en negrita el del periodo en curso.
+    - Tres pestañas (las de Bootstrap), de alto fijo para que el modal no
+      salte al cambiar de una a otra:
+        · Periodos: los ya empezados de la vista, del más reciente al más
+          antiguo, con su resultado;
+        · Importes: el historial, solo lectura (para cambiarlo, «Editar»);
+        · Movimientos: los que cuentan en la vista, los más recientes, y
+          «Abrir en Movimientos» para verlos todos.
+      Las listas enseñan 6 filas y el resto se desplaza.
+  El pie, con eliminar, es el de la edición (budget/_modal_footer.html.twig),
+  aquí delimitado con una raya.
 
   Variables (BudgetController::show()):
     - budget, today, current (periodo en curso: estado de cada cambio)
@@ -19,36 +30,21 @@
     - viewLabel: «2026», «noviembre 2026»
     - year, month: el periodo de la tabla (para volver a ella desde movimientos)
     - changes:   AmountSchedule::changes()
+    - movements: los de la vigencia dentro de la vista (BudgetRow::validityInView()),
+                 {from, to, count, latest}; null sin view
     - canEdit
 #}
 {% import 'budget/_macros.html.twig' as bm %}
 {% set currency = budget.account.currency %}
 {% set ended = budget.hasEnded(today) %}
 {% set upcoming = budget.isUpcoming(today) %}
-
-{# Barra o tira de una fila, su cifra y su etiqueta, como en la tabla. #}
-{% macro progress(row) %}
-    {% import 'budget/_macros.html.twig' as bm %}
-    {% set situation = budget_labels.situation(row) %}
-    {% set amount = budget_labels.amount(row) %}
-    {% set tone = row.outcome.tone %}
-    <div class="d-flex align-items-center gap-2 mb-2">
-        <span class="small"><strong>{{ amount.strong }}</strong> <span class="text-body-secondary">{{ amount.rest }}</span></span>
-        <span class="budget-pill ms-auto text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle">
-            <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ situation.pill }}
-        </span>
-    </div>
-    {% if row.hasStrip %}
-        {{ bm.strip(row, budget_labels.barLabel(row)) }}
-    {% else %}
-        {{ bm.bar(row.barPercent, tone, budget_labels.barLabel(row), row.limitMark) }}
-    {% endif %}
-    <p class="small text-body-secondary mt-2 mb-0">{{ situation.tip }}</p>
-{% endmacro %}
+{% set live = not ended and not upcoming %}
+{% set months = constant('App\\Budget\\BudgetPeriod::MONTHS_SHORT') %}
 
 <div class="modal-header px-4">
-    <h5 class="modal-title fs-6 fw-semibold d-flex align-items-center gap-2 min-w-0" id="budgetModalLabel">
-        {{ bm.dot(budget) }}<span class="text-truncate">{{ budget.name }}</span>
+    <h5 class="modal-title fs-6 d-flex align-items-center gap-2 min-w-0" id="budgetModalLabel">
+        {{ bm.dot(budget) }}<span class="fw-semibold text-truncate">{{ budget.name }}</span>
+        <span class="small fw-normal text-body-secondary text-nowrap">{{ now.limit|money_short(currency) }} {{ budget.frequency.perUnit }}</span>
     </h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
 </div>
@@ -62,62 +58,169 @@
 
     {# ── Ahora ── #}
     <section class="budget-detail__section">
-        <h6 class="budget-detail__title">Ahora</h6>
-        {% if ended %}
-            <p class="small mb-0">Terminó en {{ budget.lastPeriod.label }}, con {{ now.limit|money(currency) }}. Su historial se sigue viendo eligiendo ese periodo.</p>
-        {% elseif upcoming %}
-            <p class="small mb-0">Empieza en {{ budget.firstPeriod.label }}, con {{ now.limit|money(currency) }}.</p>
+        {% if live %}
+            {% set situation = budget_labels.situation(now) %}
+            {% set tone = now.outcome.tone %}
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h6 class="budget-detail__title">Ahora · {{ now.period.name }}</h6>
+                <span class="budget-pill ms-auto text-{{ tone }}-emphasis bg-{{ tone }}-subtle border-{{ tone }}-subtle">
+                    <i class="fa-solid {{ now.outcome.icon }}" aria-hidden="true"></i>{{ situation.pill }}
+                </span>
+            </div>
+            <p class="budget-detail__figure mb-2">
+                <strong>{{ now.spent|amount_short }}</strong> <span class="text-body-secondary">/ {{ now.limit|money_short(currency) }}</span>
+            </p>
+            {{ bm.bar(now.barPercent, tone, budget_labels.barLabel(now), now.limitMark) }}
+            <p class="small text-body-secondary mt-2 mb-0">{{ situation.tip }}</p>
         {% else %}
-            {{ _self.progress(now) }}
+            <h6 class="budget-detail__title mb-2">Ahora</h6>
+            {% if ended %}
+                <p class="small mb-0">Terminó en {{ budget.lastPeriod.label }}, con {{ now.limit|money(currency) }}. Su historial se sigue viendo eligiendo ese periodo.</p>
+            {% else %}
+                <p class="small mb-0">Empieza en {{ budget.firstPeriod.label }}, con {{ now.limit|money(currency) }}.</p>
+            {% endif %}
         {% endif %}
     </section>
 
     {# ── El periodo que se mira en la tabla ── #}
     <section class="budget-detail__section">
-        <div class="d-flex align-items-baseline gap-2">
-            <h6 class="budget-detail__title">{{ viewLabel|capitalize }}</h6>
+        <div class="d-flex align-items-baseline gap-2 mb-2">
+            <h6 class="budget-detail__title">{{ viewLabel }}</h6>
             {% if view %}
-                <a class="small ms-auto" href="{{ path('budget_transactions', {id: budget.id, from: view.from.start|date('Y-m-d'), to: view.to.end|date('Y-m-d'), year: year, month: month, back: 'budget'}) }}">
-                    Ver movimientos<i class="fa-solid fa-arrow-right fa-xs ms-1" aria-hidden="true"></i>
-                </a>
+                {% set amount = budget_labels.amount(view) %}
+                {% set suffix = budget_labels.metSuffix(view) %}
+                <span class="small ms-auto text-nowrap">
+                    <strong>{{ amount.strong }}</strong> <span class="text-body-secondary">{{ amount.rest }}{% if suffix %}<span class="d-none d-sm-inline"> {{ suffix }}</span>{% endif %}</span>
+                </span>
             {% endif %}
         </div>
         {% if view is null %}
             <p class="small text-body-secondary mb-0">No tuvo ningún periodo en {{ viewLabel }}.</p>
-        {% else %}
-            {{ _self.progress(view) }}
+        {% elseif view.hasStrip %}
+            {% set segments = view.segments %}
+            {% set dense = segments|length > 24 %}
+            {{ bm.strip(view, budget_labels.barLabel(view)) }}
 
-            {# Desglose: los periodos ya empezados de la vigencia, en orden. #}
-            {% if view.hasStrip %}
-                {% set periods = view.segments|filter(s => s.state not in ['none', 'future']) %}
-                {% if periods is not empty %}
-                    <ul class="list-unstyled budget-detail__periods mt-3 mb-0">
-                        {% for segment in periods %}
-                            {% set result = budget_labels.periodResult(view, segment) %}
-                            <li class="d-flex align-items-center gap-2">
-                                <span class="small flex-grow-1 min-w-0 text-truncate">{{ segment.period.label|capitalize }}</span>
-                                <span class="small text-body-secondary text-nowrap">{{ segment.spent|amount_short }} / {{ segment.limit|money_short(currency) }}</span>
-                                <span class="badge rounded-pill fw-normal text-{{ result.tone }}-emphasis bg-{{ result.tone }}-subtle">{{ result.label }}</span>
-                            </li>
-                        {% endfor %}
-                    </ul>
-                {% endif %}
+            {# Rótulo de cada periodo; en una tira densa (las ~52 semanas), no caben. #}
+            {% if not dense %}
+                <div class="budget-axis" style="--budget-cols: {{ segments|length }}" aria-hidden="true">
+                    {%- for segment in segments %}<span>{{ segment.period.axisLabel }}</span>{% endfor -%}
+                </div>
             {% endif %}
+
+            {# Llaves de los tramos de importe. Si una cifra pisaría a otra, se
+               oculta (budget-modal#fitSpans) y queda en el tooltip y en
+               «Importes». #}
+            <div class="budget-spans{{ dense ? ' budget-spans--dense' }}" style="--budget-cols: {{ segments|length }}">
+                {% for span in view.amountSpans %}
+                    {% set label = span.limit|money_short(currency) %}
+                    {% set range = segments[span.first].period.spanLabel(segments[span.first + span.span - 1].period)|capitalize %}
+                    <div class="budget-spans__item{{ span.current ? ' budget-spans__item--current' }}"
+                         style="grid-column: {{ span.first + 1 }} / span {{ span.span }}"
+                         data-bs-toggle="tooltip" data-bs-title="{{ range }}: {{ label }}">
+                        <span class="visually-hidden">{{ range }}: </span>
+                        <span class="budget-spans__label" aria-hidden="true">{{ label }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            {{ bm.bar(view.barPercent, view.outcome.tone, budget_labels.barLabel(view), view.limitMark) }}
         {% endif %}
     </section>
 
-    {# ── Historial de importes ── #}
-    <section class="budget-detail__section mb-0">
-        <h6 class="budget-detail__title">Historial de importes</h6>
-        {% include 'budget/_amount_history.html.twig' with {budget: budget, changes: changes, current: current, removable: false} only %}
-    </section>
+    {# ── Pestañas ── #}
+    <ul class="nav nav-underline budget-detail__tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link active" id="budget-tab-periods" role="tab"
+                    data-bs-toggle="tab" data-bs-target="#budget-pane-periods"
+                    aria-controls="budget-pane-periods" aria-selected="true">Periodos</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" id="budget-tab-amounts" role="tab"
+                    data-bs-toggle="tab" data-bs-target="#budget-pane-amounts"
+                    aria-controls="budget-pane-amounts" aria-selected="false">Importes</button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button type="button" class="nav-link" id="budget-tab-movements" role="tab"
+                    data-bs-toggle="tab" data-bs-target="#budget-pane-movements"
+                    aria-controls="budget-pane-movements" aria-selected="false">Movimientos</button>
+        </li>
+    </ul>
+
+    <div class="tab-content budget-detail__panes">
+        {# Periodos #}
+        <div class="tab-pane fade show active" id="budget-pane-periods" role="tabpanel" aria-labelledby="budget-tab-periods" tabindex="0">
+            {% set periods = view ? view.startedPeriods : [] %}
+            {% if view is null %}
+                <p class="budget-detail__empty">No tuvo ningún periodo en {{ viewLabel }}.</p>
+            {% elseif periods is empty %}
+                <p class="budget-detail__empty">Aún no ha empezado ningún periodo de {{ viewLabel }}.</p>
+            {% else %}
+                <ul class="list-unstyled budget-detail__list mb-0">
+                    {% for segment in periods %}
+                        {% set result = budget_labels.periodResult(view, segment) %}
+                        <li>
+                            <span class="flex-grow-1 min-w-0 text-truncate">{{ segment.period.label|capitalize }}</span>
+                            <span class="text-body-secondary text-nowrap">{{ segment.spent|amount_short }} / {{ segment.limit|money_short(currency) }}</span>
+                            <span class="badge rounded-pill fw-normal border budget-detail__result text-{{ result.tone }}-emphasis bg-{{ result.tone }}-subtle border-{{ result.tone }}-subtle">{{ result.label }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+
+        {# Importes: el más reciente arriba, como los periodos. #}
+        <div class="tab-pane fade" id="budget-pane-amounts" role="tabpanel" aria-labelledby="budget-tab-amounts" tabindex="0">
+            <ul class="list-unstyled budget-detail__list mb-0">
+                {% for change in changes|reverse %}
+                    <li>
+                        <span class="flex-grow-1 min-w-0">
+                            <span class="d-block text-truncate">{{ change.label }}</span>
+                            {% if change.once %}
+                                <span class="d-block small text-body-secondary">Después vuelve a {{ change.baseAmount|money(currency) }}</span>
+                            {% endif %}
+                        </span>
+                        <span class="fw-semibold text-nowrap">{{ change.amount|money(currency) }}</span>
+                        {{ bm.change_status(change.status(current), 'border budget-detail__result') }}
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        {# Movimientos #}
+        <div class="tab-pane fade" id="budget-pane-movements" role="tabpanel" aria-labelledby="budget-tab-movements" tabindex="0">
+            {% if movements is null %}
+                <p class="budget-detail__empty">No tuvo ningún periodo en {{ viewLabel }}.</p>
+            {% elseif movements.count == 0 %}
+                <p class="budget-detail__empty">No hay movimientos que cuenten en {{ viewLabel }}.</p>
+            {% else %}
+                <ul class="list-unstyled budget-detail__list mb-0">
+                    {% for tx in movements.latest %}
+                        <li>
+                            <span class="budget-detail__date text-body-secondary">{{ tx.date|date('d') }} {{ months[tx.date|date('n') - 1] }}</span>
+                            <span class="flex-grow-1 min-w-0 text-truncate">{{ tx.name }}</span>
+                            <span class="text-nowrap">{{ budget.expense ? '-' : '+' }}{{ tx.amount|money(currency) }}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <p class="small mt-2 mb-0">
+                    {% if movements.count > movements.latest|length %}
+                        <span class="text-body-secondary">Los {{ movements.latest|length }} más recientes de {{ movements.count|number_format(0, ',', '.') }} ·</span>
+                    {% endif %}
+                    <a href="{{ path('budget_transactions', {id: budget.id, from: movements.from|date('Y-m-d'), to: movements.to|date('Y-m-d'), year: year, month: month, back: 'budget'}) }}">
+                        Abrir en Movimientos<i class="fa-solid fa-arrow-right fa-xs ms-1" aria-hidden="true"></i>
+                    </a>
+                </p>
+            {% endif %}
+        </div>
+    </div>
 </div>
 
 {% if canEdit %}
     {# También uno ya terminado: se puede editar (alargar su fin hace contar el parón). #}
-    {% embed 'budget/_modal_footer.html.twig' with {budget: budget} only %}
+    {% embed 'budget/_modal_footer.html.twig' with {budget: budget, delimited: true} only %}
         {% block primary %}
-            <button type="button" class="btn btn-primary ms-auto"
+            <button type="button" class="btn btn-sm btn-primary ms-auto"
                     data-action="budget-modal#open"
                     data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}">
                 <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Editar

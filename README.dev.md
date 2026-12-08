@@ -57,6 +57,19 @@ algo nuevo encaja en una, que se llame así:
   meses del selector en `BudgetCalendar`. Las filas, ya evaluadas, se paginan
   con KnpPaginator sobre un array (`partials/_pagination_bar.html.twig`).
   Detalle, alta y edición van en un solo modal (`budget_modal_controller.js`).
+- **El detalle lleva tres pestañas** (Periodos, Importes, Movimientos), de las de
+  Bootstrap. Los datos los prepara `BudgetRow`:
+  - `startedPeriods()`: los periodos de «Periodos»;
+  - `amountSpans()`: las llaves de importe bajo la tira;
+  - `validityInView()`: las fechas de «Movimientos».
+  - Los movimientos salen de `TransactionRepository::forBudget()`, con el mismo
+    criterio que la evaluación. Se listan los 50 más recientes
+    (`BudgetController::DETAIL_MOVEMENTS`); el resto, con «Abrir en
+    Movimientos».
+  - Las cifras de las llaves se colocan midiendo, en el controlador
+    (`#fitSpans`, con un `ResizeObserver`): se apartan o se ocultan si se pisan.
+  - El controlador inicia también los tooltips del modal, porque `tooltips.js`
+    solo inicia los que hay al cargar la página.
 - **Selector de periodo compartido**: `partials/_period_selector.html.twig`, con
   el dashboard. Va dentro de una cabecera `.dash-header`, de la que saca el
   reparto en móvil.

@@ -1,12 +1,13 @@
 {#
-  Historial de importes de un presupuesto: cada cambio con su estado (vigente,
-  programado, anterior). Lo comparten el cambio de importe (con «Quitar») y el
-  detalle (solo lectura).
+  Historial de importes de un presupuesto en el modal de edición: cada cambio
+  con su estado (vigente, programado, anterior) y «Quitar» en los que se pueden
+  quitar. El detalle lo enseña a su manera, en la pestaña «Importes», con la
+  misma etiqueta de estado (bm.change_status).
 
   Variables:
     - budget, changes (AmountSchedule::changes()), current (periodo en curso)
-    - removable: muestra «Quitar» en los cambios que se pueden quitar
 #}
+{% import 'budget/_macros.html.twig' as bm %}
 {% set currency = budget.account.currency %}
 <ul class="list-unstyled d-flex flex-column gap-2 mb-2">
     {% for change in changes %}
@@ -19,10 +20,8 @@
                 {% endif %}
             </div>
             <span class="small fw-semibold text-nowrap">{{ change.amount|money(currency) }}</span>
-            <span class="badge rounded-pill fw-normal {{ {current: 'bg-success-subtle text-success-emphasis', upcoming: 'bg-primary-subtle text-primary-emphasis', past: 'bg-body-tertiary text-body-secondary'}[status] }}">
-                {{ {current: 'Vigente', upcoming: 'Programado', past: 'Anterior'}[status] }}
-            </span>
-            {% if removable and change.isRemovable(current) %}
+            {{ bm.change_status(status) }}
+            {% if change.isRemovable(current) %}
                 <button type="button" class="btn btn-sm btn-outline-secondary py-0"
                         aria-label="Quitar el cambio: {{ change.label }}"
                         data-action="budget-modal#post"

@@ -91,6 +91,16 @@
     {% endif %}
 {% endmacro %}
 
+{# Etiqueta del estado de un cambio de importe (AmountChange::status()):
+   «Vigente», «Programado» o «Anterior». En el historial del modal de edición y
+   en la pestaña «Importes» del detalle, que la lleva con borde (class: clases
+   de más; los colores del borde ya van puestos). #}
+{% macro change_status(status, class = '') -%}
+    <span class="badge rounded-pill fw-normal {{ {current: 'bg-success-subtle text-success-emphasis border-success-subtle', upcoming: 'bg-primary-subtle text-primary-emphasis border-primary-subtle', past: 'bg-body-tertiary text-body-secondary border-secondary-subtle'}[status] }} {{ class }}">
+        {{- {current: 'Vigente', upcoming: 'Programado', past: 'Anterior'}[status] -}}
+    </span>
+{%- endmacro %}
+
 {# Confirmación de eliminar (borrado lógico): en la tabla y en el pie del modal. #}
 {% macro delete_message(budget) -%}
     ¿Eliminar «{{ budget.name }}»? Dejará de verse aquí y en el dashboard, con todo su historial. Si solo quieres dejar de usarlo, mejor ponle fecha de fin al editarlo: así conservas su historial.

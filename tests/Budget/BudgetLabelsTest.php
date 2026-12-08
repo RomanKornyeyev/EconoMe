@@ -354,6 +354,15 @@ class BudgetLabelsTest extends TestCase
         $this->assertSame(['label' => 'Por venir', 'tone' => 'secondary'], $this->labels->periodResult($income, $segment('future', '0.00')));
     }
 
+    public function testCumplidosTrasElResumenDelDetalle(): void
+    {
+        $this->assertSame('cumplidos', $this->labels->metSuffix($this->summary($this->budget(), BudgetOutcome::PartlyMet, 10, 11)), '10 de 11 meses cumplidos');
+        $this->assertSame('cumplido', $this->labels->metSuffix($this->summary($this->budget(), BudgetOutcome::AllMet, 1, 1)), 'en singular');
+        $this->assertSame('cumplidas', $this->labels->metSuffix($this->summary($this->budget(frequency: Frequency::Weekly), BudgetOutcome::MostlyMet, 3, 4)), 'semanas: en femenino');
+        $this->assertSame('cumplidos', $this->labels->metSuffix($this->summary($this->budget(Budget::TYPE_INCOME, Frequency::Quarterly), BudgetOutcome::PartlyMet, 1, 2)), 'también las metas');
+        $this->assertSame('', $this->labels->metSuffix($this->row($this->budget(), BudgetOutcome::OnTrack)), 'un periodo: nada');
+    }
+
     // ── «Qué va a pasar» ──────────────────────────────────────────────────
 
     public function testQueVaAPasarConElPeriodoEnCurso(): void

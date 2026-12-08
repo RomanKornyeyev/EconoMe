@@ -151,6 +151,15 @@ class BudgetPeriodTest extends TestCase
         $this->assertSame('en la sem. del 9 nov', $week->inLabel());
         $this->assertSame('en oct–dic', BudgetPeriod::containing(Frequency::Quarterly, self::day('2026-11-11'))->inLabel());
         $this->assertSame('en 2026', BudgetPeriod::containing(Frequency::Yearly, self::day('2026-11-11'))->inLabel());
+
+        // Bajo la tira del detalle: la inicial del mes, el lunes de la semana…
+        $this->assertSame('N', $november->axisLabel());
+        $this->assertSame('E', BudgetPeriod::containing(Frequency::Monthly, self::day('2026-01-20'))->axisLabel());
+        $this->assertSame('9 nov', $week->axisLabel());
+        $this->assertSame('30 nov', BudgetPeriod::containing(Frequency::Weekly, self::day('2026-12-01'))->axisLabel(), 'la semana que cruza de mes, por su lunes');
+        $this->assertSame('oct–dic', BudgetPeriod::containing(Frequency::Quarterly, self::day('2026-11-11'))->axisLabel());
+        $this->assertSame('jul–dic', BudgetPeriod::containing(Frequency::Semiannual, self::day('2026-11-11'))->axisLabel());
+        $this->assertSame('2026', BudgetPeriod::containing(Frequency::Yearly, self::day('2026-11-11'))->axisLabel());
     }
 
     /** @return iterable<string, array{Frequency, string, ?string, string}> */

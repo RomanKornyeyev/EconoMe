@@ -149,4 +149,92 @@ final class BudgetRow
     {
         return $this->from;
     }
+
+    // ── Detalle (budget/_detail.html.twig) ───────────────────────────────
+
+    /**
+     * Los periodos ya empezados de la vista, del más reciente al más antiguo: la
+     * pestaña «Periodos» del detalle. Con tira, sus cerrados y el en curso; sin
+     * ella, el de la fila, si ya ha empezado. Con la forma de un segmento, para
+     * BudgetLabels::periodResult().
+     *
+     * @return list<array{period: BudgetPeriod, state: string, spent: string, limit: string, outcome: ?BudgetOutcome}>
+     */
+    public function startedPeriods(): array
+    {
+        if ($this->hasStrip()) {
+            $started = array_filter(
+                $this->segments,
+                fn (array $segment) => \in_array($segment['state'], [self::SEGMENT_MET, self::SEGMENT_FAILED, self::SEGMENT_OPEN], true),
+            );
+
+            return array_reverse(array_values($started));
+        }
+
+        $state = match (true) {
+            $this->closed > 0 => $this->met > 0 ? self::SEGMENT_MET : self::SEGMENT_FAILED,
+            $this->isOpen()   => self::SEGMENT_OPEN,
+            default           => null,
+        };
+        if ($state === null) {
+            return [];
+        }
+
+        return [[
+            'period'  => $this->from,
+            'state'   => $state,
+            'spent'   => $this->spent,
+            'limit'   => $this->limit ?? '0.00',
+            'outcome' => $state === self::SEGMENT_OPEN ? $this->outcome : null,
+        ]];
+    }
+
+    /**
+     * Tramos de importe de la tira, para las llaves que van debajo en el detalle
+     * («500 €» de enero a mayo, «550 €» de junio a diciembre): segmentos seguidos
+     * de la vigencia con el mismo límite. Un hueco corta el tramo. `current`: el
+     * del periodo en curso, si está en la tira.
+     *
+     * @return list<array{first: int, span: int, limit: string, current: bool}>
+     *         first: índice del primer segmento; span: cuántos abarca
+     */
+    public function amountSpans(): array
+    {
+        $spans = [];
+        $last = null; // índice en $spans del tramo abierto (sin hueco desde él)
+        foreach ($this->segments as $index => $segment) {
+            if ($segment['state'] === self::SEGMENT_NONE) {
+                $last = null;
+                continue;
+            }
+            if ($last !== null && bccomp($spans[$last]['limit'], $segment['limit'], 2) === 0) {
+                $spans[$last]['span']++;
+            } else {
+                $spans[] = ['first' => $index, 'span' => 1, 'limit' => $segment['limit'], 'current' => false];
+                $last = array_key_last($spans);
+            }
+            if ($segment['state'] === self::SEGMENT_OPEN) {
+                $spans[$last]['current'] = true;
+            }
+        }
+
+        return $spans;
+    }
+
+    /**
+     * Primer y último periodo de la vista dentro de la vigencia: las fechas de la
+     * pestaña «Movimientos» del detalle y de su enlace. Con tira, los de toda la
+     * tira, aunque la fila hable de uno (el semanal del mes en curso); sin ella,
+     * el de la fila.
+     *
+     * @return array{0: BudgetPeriod, 1: BudgetPeriod}
+     */
+    public function validityInView(): array
+    {
+        $covered = array_values(array_filter($this->segments, fn (array $segment) => $segment['state'] !== self::SEGMENT_NONE));
+
+        return $covered === []
+            ? [$this->from, $this->to]
+            : [$covered[0]['period'], $covered[\count($covered) - 1]['period']];
+    }
 }

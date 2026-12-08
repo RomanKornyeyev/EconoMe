@@ -87,4 +87,10 @@ enum Frequency: string
     {
         return ($this === self::Weekly ? 'esta ' : 'este ') . $this->unit();
     }
+
+    /** «a la semana», «al mes»…: «550 € al mes». */
+    public function perUnit(): string
+    {
+        return ($this === self::Weekly ? 'a la ' : 'al ') . $this->unit();
+    }
 }
