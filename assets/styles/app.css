@@ -807,8 +807,6 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
 }
 
 /* ---- Página «Presupuestos» (budget/index.html.twig) ---- */
-/* Toda la fila abre el detalle (budget-modal#openRow). */
-.budget-table__row { cursor: pointer; }
 .budget-table__bar { width: 24%; min-width: 10rem; }
 
 /* Separador de grupo dentro de la tabla: el mismo que el del panel

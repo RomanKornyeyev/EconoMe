@@ -14,8 +14,8 @@ const PREVIEW_DELAY = 250;
  * JSON {ok, body} (ver BudgetController::modalResponse()). Mismo esquema que
  * category-modal:
  *   data-action="budget-modal#open" data-budget-modal-url-param="…"
- * Una fila de la tabla abre su detalle con openRow, que ignora los clics en sus
- * botones y formularios (como tx-summary#open en movimientos).
+ * En escritorio, el detalle se abre con el botón «Ver detalle» de la fila de la
+ * tabla, que no es pulsable entera; en móvil, cada fila de la lista es el botón.
  *
  * Al guardar no se pinta nada: el servidor deja el flash y se recarga la página.
  * Un 422 devuelve el formulario con sus errores.
@@ -54,7 +54,7 @@ export default class extends Controller {
     clearTimeout(this.#previewTimer);
   }
 
-  /** Botón de alta o de cambiar importe: abre el formulario en el modal. */
+  /** Botón de ver detalle, de alta o de editar: abre su contenido en el modal. */
   async open({ params }) {
     const seq = ++this.#seq;
     this.contentTarget.innerHTML = SPINNER;
@@ -69,12 +69,6 @@ export default class extends Controller {
     } catch {
       if (seq === this.#seq) this.#error('No se pudo cargar el formulario.');
     }
-  }
-
-  /** Clic en una fila de la tabla: su detalle, salvo si el clic era en uno de sus controles. */
-  openRow(event) {
-    if (event.target.closest('a, button, input, select, label, form')) return;
-    this.open({ params: event.params });
   }
 
   /** Envío del formulario del modal (alta o edición). */

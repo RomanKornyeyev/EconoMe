@@ -179,7 +179,8 @@
         </div>
     {% else %}
 
-        {# Tabla. Toda la fila abre el detalle (budget-modal#openRow), salvo sus botones. #}
+        {# Tabla. El detalle y el resto de acciones, solo con sus botones: la fila
+           no es pulsable (en móvil sí, en la lista de abajo). #}
         <div class="table-responsive d-none d-lg-block">
             <table class="table table-hover align-middle mb-0 budget-table">
                 <thead style="--bs-table-bg: var(--bs-tertiary-bg);">
@@ -209,7 +210,7 @@
                         {% set situation = budget_labels.situation(row) %}
                         {% set amount = budget_labels.amount(row) %}
                         {% set tone = row.outcome.tone %}
-                        <tr class="budget-table__row" data-action="click->budget-modal#openRow" data-budget-modal-url-param="{{ showUrl }}">
+                        <tr>
                             <td class="min-w-0">
                                 <div class="d-flex align-items-center gap-2 fw-semibold">{{ bm.dot(budget) }}<span class="text-break">{{ budget.name }}</span></div>
                                 {# La vigencia en corto, para que quepa en una línea: el tipo ya
