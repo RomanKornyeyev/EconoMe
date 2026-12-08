@@ -61,7 +61,8 @@ class BudgetEditType extends AbstractType
                 'choice_label' => fn (string $key) => $label($starts[$key]),
                 'group_by' => $year,
                 'constraints' => [new Assert\NotBlank(message: 'Elige cuándo empieza.')],
-                'help' => sprintf('Puede ser pasado, desde %s.', $validity['start'][0]->labelWithArticle()),
+                // Sin texto de ayuda desde el 08/12/2026 (claude/presupuestos.md §5.3); se deja por si vuelve.
+                // 'help' => sprintf('Puede ser pasado, desde %s.', $validity['start'][0]->labelWithArticle()),
                 'attr' => $sync,
             ])
             ->add('end', ChoiceType::class, [
@@ -71,7 +72,8 @@ class BudgetEditType extends AbstractType
                 'choices' => array_keys($ends),
                 'choice_label' => fn (string $key) => $label($ends[$key]),
                 'group_by' => $year,
-                'help' => 'Para dejar de usarlo, elige el periodo en curso.',
+                // Sin texto de ayuda desde el 08/12/2026 (claude/presupuestos.md §5.3); se deja por si vuelve.
+                // 'help' => 'Para dejar de usarlo, elige el periodo en curso.',
                 'attr' => $sync,
             ])
             ->add('amount', MoneyType::class, [

@@ -121,7 +121,8 @@ class BudgetType extends AbstractType
                 'choice_label' => $label,
                 'group_by' => $own['grouped'] ? $year : null,
                 'choice_attr' => fn (string $key) => ['data-anchor' => $key === $own['current'] ? $periods['today'] : $key],
-                'help' => sprintf('Puede ser pasado, desde enero de %s: verás al momento cómo te habría ido. Cuenta el periodo entero.', $year($periods['earliest'])),
+                // Sin texto de ayuda desde el 08/12/2026 (claude/presupuestos.md §5.3); se deja por si vuelve.
+                // 'help' => sprintf('Puede ser pasado, desde enero de %s: verás al momento cómo te habría ido. Cuenta el periodo entero.', $year($periods['earliest'])),
                 'attr' => ['data-action' => 'budget-modal#anchor'],
             ])
             ->add('end', ChoiceType::class, [
@@ -132,7 +133,8 @@ class BudgetType extends AbstractType
                 'choice_label' => $label,
                 'group_by' => $own['grouped'] ? $year : null,
                 'choice_attr' => fn (string $key) => ['data-anchor' => $byKey[$key][2]],
-                'help' => 'Opcional. Para algo puntual, como «Regalos» solo en diciembre.',
+                // Sin texto de ayuda desde el 08/12/2026 (claude/presupuestos.md §5.3); se deja por si vuelve.
+                // 'help' => 'Opcional. Para algo puntual, como «Regalos» solo en diciembre.',
                 'attr' => ['data-action' => 'budget-modal#anchor'],
             ])
         ;
