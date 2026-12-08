@@ -114,18 +114,10 @@
 </div>
 
 {% if canEdit %}
-    {# Uno ya terminado se puede editar (alargar su fin hace contar el parón) o,
-       para retomarlo sin que cuente, «Crear uno igual». #}
-    {% embed 'budget/_modal_footer.html.twig' with {budget: budget, ended: ended} only %}
+    {# También uno ya terminado: se puede editar (alargar su fin hace contar el parón). #}
+    {% embed 'budget/_modal_footer.html.twig' with {budget: budget} only %}
         {% block primary %}
-            {% if ended %}
-                <button type="button" class="btn btn-outline-primary ms-auto"
-                        data-action="budget-modal#open"
-                        data-budget-modal-url-param="{{ path('budget_new', {account: budget.account.id, from: budget.id}) }}">
-                    <i class="fa-solid fa-copy me-1" aria-hidden="true"></i>Crear uno igual
-                </button>
-            {% endif %}
-            <button type="button" class="btn btn-primary{{ ended ? '' : ' ms-auto' }}"
+            <button type="button" class="btn btn-primary ms-auto"
                     data-action="budget-modal#open"
                     data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}">
                 <i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Editar

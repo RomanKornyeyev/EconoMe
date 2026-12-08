@@ -159,11 +159,6 @@ class BudgetController extends AbstractController
 
     // ── Alta ─────────────────────────────────────────────────────────────────
 
-    /**
-     * Con ?from=<id> es «Crear uno igual»: el alta sale con los datos y el último
-     * importe de ese presupuesto, empezando después de su fin si hace falta para
-     * no solaparse.
-     */
     #[Route('/new', name: 'new', methods: ['GET', 'POST'])]
     public function new(Request $request): Response
     {
@@ -182,26 +177,6 @@ class BudgetController extends AbstractController
             'start'     => BudgetPeriod::containing(Frequency::Monthly, $today)->key(),
             'end'       => null,
         ];
-        $action = ['account' => $account->getId()];
-
-        // «Crear uno igual»: empieza justo después del original, aunque eso sea
-        // pasado (sin hueco), dentro de lo que se puede elegir.
-        $source = $request->query->getInt('from') ? $this->budgetRepo->find($request->query->getInt('from')) : null;
-        if ($source !== null && !$source->isDeleted() && $source->getAccount() === $account) {
-            $last = $source->lastPeriod() ?? $source->periodAt($today);
-            $frequency = $source->getFrequency();
-            $options = BudgetType::periodOptions($today)['frequencies'][$frequency->value];
-            $data = [
-                'type'      => $source->getType(),
-                'scope'     => $source->isAccountWide() ? 'account' : 'category',
-                'category'  => $source->getCategory(),
-                'frequency' => $frequency,
-                'amount'    => $source->getSchedule()->amountAt($last),
-                'start'     => min(max($last->next()->key(), $options['periods'][0][0]), $options['lastStart']),
-                'end'       => null,
-            ];
-            $action['from'] = $source->getId();
-        }
 
         // La frecuencia elegida decide qué periodos hay en inicio y fin (ver BudgetType).
         $frequency = $request->isMethod('POST')
@@ -213,7 +188,7 @@ class BudgetController extends AbstractController
             'currency'  => $account->getCurrency(),
             'frequency' => $frequency,
             'today'     => $today,
-            'action'    => $this->generateUrl('budget_new', $action),
+            'action'    => $this->generateUrl('budget_new', ['account' => $account->getId()]),
         ]);
         $form->handleRequest($request);
 

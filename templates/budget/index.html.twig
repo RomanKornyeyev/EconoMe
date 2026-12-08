@@ -245,7 +245,7 @@
                                     <i class="fa-solid {{ row.outcome.icon }}" aria-hidden="true"></i>{{ status.pill }}
                                 </span>
                             </td>
-                            <td class="text-end">{{ _self.actions(budget, today, showUrl, canEdit) }}</td>
+                            <td class="text-end">{{ _self.actions(budget, showUrl, canEdit) }}</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -341,10 +341,9 @@
 {% endmacro %}
 
 {# Acciones de una fila de la tabla: ver el detalle y, si puede editar,
-   editar (fechas e importe; para dejar de usarlo se le pone fin), «Crear uno
-   igual» si ya terminó y eliminar. Eliminar se confirma con #confirm-modal
-   (confirm_controller.js). #}
-{% macro actions(budget, today, showUrl, canEdit) %}
+   editar (fechas e importe; para dejar de usarlo se le pone fin) y eliminar.
+   Eliminar se confirma con #confirm-modal (confirm_controller.js). #}
+{% macro actions(budget, showUrl, canEdit) %}
     {% import 'budget/_macros.html.twig' as bm %}
     <div class="d-inline-flex gap-2">
         <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1"
@@ -358,14 +357,6 @@
                     data-action="budget-modal#open" data-budget-modal-url-param="{{ path('budget_edit', {id: budget.id}) }}">
                 <i class="fa-solid fa-pen fa-sm"></i>
             </button>
-            {% if budget.hasEnded(today) %}
-                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1"
-                        data-bs-toggle="tooltip" data-bs-title="Crear uno igual" aria-label="Crear uno igual a {{ budget.name }}"
-                        data-action="budget-modal#open"
-                        data-budget-modal-url-param="{{ path('budget_new', {account: budget.account.id, from: budget.id}) }}">
-                    <i class="fa-solid fa-copy fa-sm"></i>
-                </button>
-            {% endif %}
             <form method="post" class="d-inline-flex" action="{{ path('budget_delete', {id: budget.id}) }}"
                   data-controller="confirm" data-action="submit->confirm#submit"
                   data-confirm-message-value="{{ bm.delete_message(budget) }}"
