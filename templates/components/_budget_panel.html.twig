@@ -27,8 +27,11 @@
 {% set hint = budget_labels.panelHint(panel) %}
 
 <div class="card border shadow-sm mb-3" id="presupuestos">
-    <div class="card-header bg-body-tertiary border-bottom d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
-        <h5 class="mb-0">Presupuestos</h5>
+    {# align-items-baseline: el título y lo pequeño (lo que se mira, la leyenda,
+       «Gestionar») sobre la misma línea; centrados, lo pequeño quedaba un poco
+       más alto. #}
+    <div class="card-header bg-body-tertiary border-bottom d-flex flex-wrap align-items-baseline column-gap-3 row-gap-1">
+        <h6 class="mb-0">Presupuestos</h6>
         {% if panel.empty %}
             <span class="small text-body-secondary">{{ panel.label }}</span>
         {% else %}
