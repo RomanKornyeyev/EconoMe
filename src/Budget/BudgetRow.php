@@ -117,6 +117,22 @@ final class BudgetRow
         return round((float) $limit / (float) $spent * 100, 1);
     }
 
+    /**
+     * Dónde cae en la barra un límite de antes (`was`), con la escala de la
+     * barra con el límite nuevo: el límite, o lo llevado si se ha superado. Es
+     * la marca discontinua de «Al guardar», al cambiar el importe. Null si no
+     * cambia o si queda fuera de la barra (al bajar el límite sin pasarse).
+     */
+    public static function wasMarkOf(string $spent, string $limit, ?string $was): ?float
+    {
+        $scale = bccomp($spent, $limit, 2) > 0 ? $spent : $limit;
+        if ($was === null || bccomp($was, $limit, 2) === 0 || bccomp($scale, '0', 2) <= 0 || bccomp($was, $scale, 2) > 0) {
+            return null;
+        }
+
+        return round((float) $was / (float) $scale * 100, 1);
+    }
+
     /** Límite menos llevado (negativo si se ha pasado). */
     public function remaining(): string
     {

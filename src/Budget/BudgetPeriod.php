@@ -283,6 +283,28 @@ final class BudgetPeriod
         };
     }
 
+    /**
+     * Vigencia de este periodo a `last` (null: sin fin) con flecha, en el
+     * resumen del modal de edición: «ene 2026 → sin fin», «nov 2026 → feb
+     * 2027», «ene–mar 2026 → oct–dic 2027», «solo dic 2026». Las semanas, por
+     * días: del lunes de la primera al domingo de la última («2 nov 2026 → 27
+     * dic 2026»).
+     */
+    public function arrowLabel(?self $last): string
+    {
+        if ($last !== null && $last->equals($this)) {
+            return 'solo ' . $this->shortLabel();
+        }
+        $weekly = $this->frequency === Frequency::Weekly;
+        $to = match (true) {
+            $last === null => 'sin fin',
+            $weekly        => $this->dayMonthYear($last->end),
+            default        => $last->shortLabel(),
+        };
+
+        return ($weekly ? $this->dayMonthYear($this->start) : $this->shortLabel()) . ' → ' . $to;
+    }
+
     private function monthIndex(): int
     {
         return (int) $this->start->format('n') - 1;

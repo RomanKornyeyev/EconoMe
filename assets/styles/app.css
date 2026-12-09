@@ -638,6 +638,17 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     background-color: var(--bs-emphasis-color);
 }
 
+/* El límite de antes, al cambiar el importe («Al guardar» del modal de
+   edición): como la línea del límite pero discontinua y más tenue. */
+.budget-bar__was {
+    position: absolute;
+    top: -.25rem;
+    bottom: -.25rem;
+    width: 2px;
+    margin-left: -1px;
+    background-image: repeating-linear-gradient(to bottom, rgba(var(--bs-emphasis-color-rgb), .65) 0 .1875rem, transparent .1875rem .3125rem);
+}
+
 /* Rayado: el exceso de una barra superada (rojo en un gasto, verde en una meta)
    y el periodo en curso de una tira. Entre rayas, transparente: el en curso
    deja ver su fondo gris; el exceso lleva el suyo (abajo). */
@@ -934,41 +945,55 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     border-bottom-color: var(--bs-link-color);
 }
 
+/* Fila de las listas de los modales (.budget-list): 34 px, la del desglose de
+   antes de las pestañas. */
+.budget-detail__panes,
+.budget-list {
+    --budget-list-row: 2.125rem;
+}
+
 /* Las tres pestañas, al menos de 6 filas de alto, para que el modal no salte
    al pasar a una con menos («Importes»). «Movimientos» crece lo que ocupa
-   «Abrir en Movimientos»: reservarlo en todas dejaba un hueco antes del pie.
-   Fila de 34 px, la del desglose de antes de las pestañas. */
+   «Abrir en Movimientos»: reservarlo en todas dejaba un hueco antes del pie. */
 .budget-detail__panes {
-    --budget-detail-row: 2.125rem;
-    min-height: calc(6 * var(--budget-detail-row) + .25rem);
+    min-height: calc(6 * var(--budget-list-row) + .25rem);
     padding-top: .25rem;
 }
 
-/* Lista de una pestaña: filas de alto fijo y 6 a la vista; el resto, con
-   scroll (las ~52 semanas del año, los movimientos). */
-.budget-detail__list {
-    max-height: calc(6 * var(--budget-detail-row));
+/* Lista de los modales: las pestañas del detalle y el historial de importes
+   de la edición. Filas de alto fijo y 6 a la vista; el resto, con scroll (las
+   ~52 semanas del año, los movimientos). */
+.budget-list {
+    max-height: calc(6 * var(--budget-list-row));
     overflow-y: auto;
 }
 
-.budget-detail__list > li {
+.budget-list > li {
     display: flex;
     align-items: center;
     gap: .5rem;
-    min-height: var(--budget-detail-row);
+    min-height: var(--budget-list-row);
     padding: .25rem 0;
     border-bottom: var(--bs-border-width) solid var(--bs-border-color-translucent);
     font-size: .875rem;
 }
 
-.budget-detail__list > li:last-child { border-bottom: 0; }
+.budget-list > li:last-child { border-bottom: 0; }
 
 /* Resultado de un periodo y estado de un importe: al menos el ancho de
    «Cumplido», para que los habituales formen columna y las cifras de al lado
    queden alineadas. */
-.budget-detail__result {
+.budget-list__badge {
     min-width: 4.375rem;
     font-size: .75rem;
+}
+
+/* Hueco de «Quitar» en el historial de la edición: lo guardan todas las filas
+   si alguna lo tiene, para que importes y estados sigan en columna. */
+.budget-list__action {
+    flex: none;
+    width: 3.625rem;
+    text-align: end;
 }
 
 .budget-detail__date {
@@ -1015,8 +1040,8 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     display: none;
 }
 
-/* Opción de radio en forma de tarjeta (ámbito del alta, alcance del cambio de
-   importe). El borde marca la elegida sin JS. */
+/* Opción de radio en forma de tarjeta (ámbito del alta). El borde marca la
+   elegida sin JS. */
 .budget-option {
     display: flex;
     gap: .75rem;
@@ -1032,13 +1057,164 @@ span.flatpickr-weekday { color: var(--bs-secondary-color); }
     background-color: rgba(var(--bs-primary-rgb), .08);
 }
 
-/* «Qué va a pasar» del cambio de importe */
-.budget-preview {
-    padding: .625rem .75rem;
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
+/* ---- Modal de edición (budget/_form_edit.html.twig) ---- */
+/* Resumen de lo que no cambia. La segunda fila, bajo el nombre (el punto y su
+   hueco a la izquierda); el candado lleva el porqué en un tooltip. El importe
+   de ahora, con la altura de línea del nombre. */
+.budget-edit__fixed {
+    padding-left: 1.125rem;
+    font-size: .8125rem;
 }
 
-.budget-preview__title {
-    letter-spacing: .02em;
+.budget-edit__lock {
+    font-size: .75em;
+    cursor: help;
+}
+
+.budget-edit__amount {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+}
+
+/* Alcance del importe: control segmentado (radios .btn-check de Bootstrap).
+   La elegida, con el fondo del modal sobre el gris del grupo. */
+.budget-segmented {
+    display: flex;
+    gap: .25rem;
+    padding: .1875rem;
+    border-radius: var(--bs-border-radius-lg);
+    background-color: var(--bs-secondary-bg);
+}
+
+.budget-segmented__option {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: .3125rem .5rem;
+    border-radius: var(--bs-border-radius);
+    font-size: .8125rem;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--bs-secondary-color);
+    cursor: pointer;
+}
+
+.budget-segmented__option:hover { color: var(--bs-body-color); }
+
+.btn-check:checked + .budget-segmented__option {
+    font-weight: 600;
+    color: var(--bs-emphasis-color);
+    background-color: var(--bs-body-bg);
+    box-shadow: var(--bs-box-shadow-sm);
+}
+
+.btn-check:focus-visible + .budget-segmented__option {
+    box-shadow: 0 0 0 var(--bs-focus-ring-width) var(--bs-focus-ring-color);
+}
+
+/* «Fechas» e «Historial de importes»: plegables, separados con una raya. */
+.budget-edit__section {
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: var(--bs-border-width) solid var(--bs-border-color-translucent);
+}
+
+.budget-edit__title {
+    margin: 0;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+/* «Cambiar» / «Ocultar» de las fechas: Bootstrap mantiene aria-expanded. */
+.budget-edit__toggle {
+    padding: 0;
+    border: 0;
+    font-size: .875rem;
+    text-decoration: none;
+}
+
+.budget-edit__toggle[aria-expanded="true"] .budget-edit__closed,
+.budget-edit__toggle[aria-expanded="false"] .budget-edit__open {
+    display: none;
+}
+
+/* El historial se abre con toda su fila; la flecha mira arriba abierto. */
+.budget-edit__fold {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: none;
+    text-align: start;
+}
+
+.budget-edit__fold i {
+    font-size: .75rem;
+    color: var(--bs-secondary-color);
+    transition: transform .2s ease;
+}
+
+.budget-edit__fold[aria-expanded="true"] i { transform: rotate(180deg); }
+
+/* «Al guardar» (budget/_preview.html.twig): el importe nuevo, cómo queda el
+   periodo en curso y, tras una raya, las fechas y los avisos. */
+.budget-preview {
+    padding: .75rem 1rem;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+    font-size: .875rem;
+}
+
+.budget-preview__now { margin-top: .75rem; }
+
+.budget-preview__notes {
+    display: flex;
+    flex-direction: column;
+    gap: .375rem;
+    margin: .75rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.budget-preview__now + .budget-preview__notes {
+    padding-top: .75rem;
+    border-top: var(--bs-border-width) solid var(--bs-border-color-translucent);
+}
+
+.budget-preview__notes > li,
+.budget-preview__error {
+    display: flex;
+    gap: .5rem;
+}
+
+.budget-preview__notes i,
+.budget-preview__error i {
+    flex: none;
+    width: 1rem;
+    margin-top: .1875rem;
+    text-align: center;
+    color: var(--bs-secondary-color);
+}
+
+.budget-preview__warning { color: var(--bs-warning-text-emphasis); }
+.budget-preview__notes .budget-preview__warning i { color: var(--bs-warning); }
+
+.budget-preview__error { color: var(--bs-danger-text-emphasis); }
+.budget-preview__error i { color: var(--bs-danger); }
+
+/* La barra se desliza al cambiar el importe: budget-modal deja cada pieza
+   donde estaba antes de pintar el resumen nuevo (#swapPreview). */
+.budget-preview .progress-bar { transition: width .25s ease; }
+.budget-preview .budget-bar__limit,
+.budget-preview .budget-bar__was { transition: left .25s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+    .budget-preview .progress-bar,
+    .budget-preview .budget-bar__limit,
+    .budget-preview .budget-bar__was,
+    .budget-edit__fold i {
+        transition: none;
+    }
 }

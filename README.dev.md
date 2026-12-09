@@ -27,7 +27,7 @@ algo nuevo encaja en una, que se llame así:
   invariantes: es el único sitio que las garantiza), `BudgetEvaluator` (lo llevado
   por periodo y su situación, en una sola consulta por cuenta:
   `TransactionRepository::dailyTotalsByCategory`) y `BudgetEditor` (crear,
-  unicidad y editar fechas e importe con su «Qué va a pasar»). Tests en
+  unicidad y editar fechas e importe con su «Al guardar»). Tests en
   `tests/Budget/`.
 - **Editar fechas e importe va en un solo envío** (`BudgetEditType` →
   `BudgetEdit`): primero las fechas (`AmountSchedule::withValidity()`) y luego
@@ -70,17 +70,38 @@ algo nuevo encaja en una, que se llame así:
     (`#fitSpans`, con un `ResizeObserver`): se apartan o se ocultan si se pisan.
   - El controlador inicia también los tooltips del modal, porque `tooltips.js`
     solo inicia los que hay al cargar la página.
+  - «Importes» es el mismo historial que el del modal de edición
+    (`budget/_amount_history.html.twig`, con `editable` para «Quitar»). Las
+    listas de los dos modales son `.budget-list`.
+- **El modal de edición** pliega fechas e historial con el collapse de
+  Bootstrap, sin JS propio. Lo que hay que saber:
+  - El importe usa `bootstrap_5_layout` (`{% form_theme form.amount … %}`) y
+    no el tema de la app, que pone etiqueta flotante en los `MoneyType`: aquí
+    la etiqueta va encima y el placeholder (el importe de ahora) se ve.
+  - Los alcances son radios `.btn-check` en un control segmentado
+    (`.budget-segmented`), en el orden del formulario: desde, solo, todo.
+  - Tras «Quitar», el servidor lo devuelve con el historial abierto
+    (`historyOpen`).
+  - Ojo con `hidden` y `.d-flex` en el mismo elemento: el `display`
+    `!important` de la utilidad le gana a `[hidden]` y no se oculta. El
+    `hidden` va en un envoltorio (la fila del periodo, los paneles del pie).
 - **Selector de periodo compartido**: `partials/_period_selector.html.twig`, con
   el dashboard. Va dentro de una cabecera `.dash-header`, de la que saca el
   reparto en móvil.
 - **Enum `App\Enum\Frequency`**: `RecurringTransaction::FREQ_*` apuntan a él. La
   columna de recurrentes sigue siendo una cadena.
-- **«Qué va a pasar» se calcula en el servidor** (`budget_preview`): la lógica de
-  tramos no se duplica en JS. Usa el formulario sin CSRF y con
-  `allow_extra_fields`: el navegador envía también `_token`, y sin esa opción
-  el formulario salía inválido y el resumen nunca se actualizaba.
+- **«Al guardar» se calcula en el servidor** (`budget_preview`; hasta el
+  08/12/2026 se llamaba «Qué va a pasar»): la lógica de tramos no se duplica
+  en JS. Usa el formulario sin CSRF y con `allow_extra_fields`: el navegador
+  envía también `_token`, y sin esa opción el formulario salía inválido y el
+  resumen nunca se actualizaba.
+  - Con un importe que aún no vale («0», «12a») responde **204** y el modal deja
+    el resumen que tenía, para que no parpadee a cada tecla.
+  - La barra sigue al importe: al pintar el resumen nuevo, `#swapPreview` pone
+    cada pieza de la barra donde estaba y la transición de `app.css` la
+    desliza. Solo es presentación.
 - **El cambio de importe exige alcance y periodo en el formulario**
-  (`BudgetAmountType::validate()`; el periodo, salvo con «todo el historial»).
+  (`BudgetEditType::validate()`; el periodo, salvo con «todo el historial»).
   El controlador da ambos por buenos: sin periodo, `new \DateTimeImmutable(null)`
   es hoy y el cambio caería en el periodo en curso.
 - **Inicio y fin del alta se eligen por periodo** (valor `Y-m-d` de su inicio),
@@ -90,7 +111,7 @@ algo nuevo encaja en una, que se llame así:
   frecuencia que llega en el POST.
 - **Los textos de cómo va un presupuesto viven en `BudgetLabels`** (etiqueta y
   tooltip del panel y la tabla, cifra, cabecera, KPI, el resultado de cada
-  periodo en el detalle y la línea del periodo en curso de «Qué va a pasar»).
+  periodo en el detalle y el periodo en curso de «Al guardar»).
   En Twig es el global `budget_labels`.
   - Devuelve texto plano, nunca HTML: Twig lo escapa y pone el formato.
   - Sus `match` sobre `BudgetOutcome` no tienen `default`: una situación nueva

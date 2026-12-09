@@ -148,4 +148,18 @@ class BudgetRowTest extends TestCase
         $single = new BudgetRow(budget: $this->budget(), outcome: BudgetOutcome::Met, from: $october, to: $october, limit: '500.00');
         $this->assertSame([$october, $october], $single->validityInView(), 'sin tira, el periodo de la fila');
     }
+
+    // ── Marca del límite de antes («Al guardar» del modal de edición) ─────
+
+    public function testMarcaDelLimiteDeAntes(): void
+    {
+        // Sube de 600 a 1.200 con 950 llevados: la escala es el límite nuevo.
+        $this->assertSame(50.0, BudgetRow::wasMarkOf('950.00', '1200.00', '600.00'));
+        // Baja de 600 a 400 con 700 llevados (se pasa): la escala es lo llevado.
+        $this->assertSame(85.7, BudgetRow::wasMarkOf('700.00', '400.00', '600.00'));
+        $this->assertNull(BudgetRow::wasMarkOf('500.00', '400.00', '600.00'), 'el de antes queda más allá de lo llevado: fuera de la barra');
+        $this->assertNull(BudgetRow::wasMarkOf('300.00', '400.00', '600.00'), 'al bajar sin pasarse, el de antes queda fuera');
+        $this->assertNull(BudgetRow::wasMarkOf('300.00', '600.00', '600.00'), 'mismo límite: sin marca');
+        $this->assertNull(BudgetRow::wasMarkOf('300.00', '600.00', null), 'sin límite de antes (el periodo no contaba)');
+    }
 }

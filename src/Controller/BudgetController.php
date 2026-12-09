@@ -272,14 +272,16 @@ class BudgetController extends AbstractController
     }
 
     /**
-     * «Qué va a pasar»: el efecto de la edición antes de guardarla. Recibe el
+     * «Al guardar»: el efecto de la edición antes de guardarla. Recibe el
      * formulario de edición tal cual (budget-modal lo manda al escribir o al
      * cambiar algo) y devuelve el fragmento budget/_preview.html.twig. No guarda
      * nada.
      *
-     * Si aún no hay nada que resumir (ni importe ni fechas nuevas, o un importe
-     * a medio escribir), lo dice; si las fechas o el periodo no valen, o
-     * chocarían con otro presupuesto, da el error.
+     * Si aún no hay nada que resumir (ni importe ni fechas nuevas), el
+     * fragmento va vacío; con un importe que aún no vale («0», «12a»), 204: el
+     * modal deja el resumen que tenía, sin que parpadee a cada tecla. Si las
+     * fechas o el periodo no valen, o chocarían con otro presupuesto, da el
+     * error.
      */
     #[Route('/{id}/preview', name: 'preview', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function preview(Budget $budget, Request $request): Response
@@ -294,18 +296,21 @@ class BudgetController extends AbstractController
         $form = $this->editForm($budget, $today, ['csrf_protection' => false, 'allow_extra_fields' => true]);
         $form->handleRequest($request);
 
-        $vars = ['preview' => null, 'error' => null, 'budget' => $budget];
+        $vars = ['preview' => null, 'error' => null, 'budget' => $budget, 'today' => $today];
         if (!$form->isSubmitted()) {
             return $this->render('budget/_preview.html.twig', $vars);
         }
 
         if (!$form->isValid()) {
-            // Los del importe (vacío o a medio escribir) no se enseñan: es lo que se está tecleando.
+            // Los del importe no se enseñan: es lo que se está tecleando.
             foreach ($form->getErrors(true) as $error) {
                 if ($error->getOrigin()?->getName() !== 'amount') {
                     $vars['error'] = $error->getMessage();
                     break;
                 }
+            }
+            if ($vars['error'] === null && (string) $form->get('amount')->getViewData() !== '') {
+                return new Response(null, Response::HTTP_NO_CONTENT);
             }
 
             return $this->render('budget/_preview.html.twig', $vars);
@@ -322,7 +327,11 @@ class BudgetController extends AbstractController
         return $this->render('budget/_preview.html.twig', $vars);
     }
 
-    /** Quitar un cambio de importe del historial (del periodo en curso o posterior). */
+    /**
+     * Quitar un cambio de importe del historial (del periodo en curso o
+     * posterior). Con XHR devuelve el modal de edición entero, con el historial
+     * abierto: es donde estaba el botón.
+     */
     #[Route('/{id}/change/{key}/remove', name: 'change_remove', methods: ['POST'], requirements: ['id' => '\d+', 'key' => '\d{4}-\d{2}-\d{2}'])]
     public function removeChange(Budget $budget, string $key, Request $request): Response
     {
@@ -344,7 +353,7 @@ class BudgetController extends AbstractController
 
             return new JsonResponse([
                 'ok'   => true,
-                'body' => $this->renderView('budget/_form_edit.html.twig', $this->editView($budget, $today) + ['form' => $form->createView()]),
+                'body' => $this->renderView('budget/_form_edit.html.twig', $this->editView($budget, $today) + ['form' => $form->createView(), 'historyOpen' => true]),
             ]);
         }
 

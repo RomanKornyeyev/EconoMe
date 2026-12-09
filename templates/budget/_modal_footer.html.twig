@@ -4,6 +4,9 @@
   apila modales, así que no se puede abrir #confirm-modal encima). Solo para
   quien puede editar la cuenta.
 
+  Va delimitado con la raya de arriba de Bootstrap, como la de la cabecera.
+  Hasta el 08/12/2026 el de la edición iba sin ella (la variable `delimited`).
+
   Para dejar de usar un presupuesto no hay botón: se le pone fecha de fin al
   editarlo (claude/presupuestos.md §4.5).
 
@@ -11,26 +14,26 @@
 
   Variables:
     - budget
-    - delimited: con la raya de arriba de Bootstrap, como la de la cabecera
-      (el detalle, cuyo contenido acaba en una lista). Sin ella, el pie sigue
-      al formulario (la edición).
 #}
 {% import 'budget/_macros.html.twig' as bm %}
-{% set delimited = delimited ?? false %}
 
-{# Delimitado: el padding vertical de Bootstrap (.75rem) y sin el margen que
-   pone a cada hijo, para que los botones queden alineados con el contenido. #}
-<div class="modal-footer {{ delimited ? 'px-4' : 'border-0 px-4 pb-4 pt-2' }}">
-    <div class="d-flex flex-wrap align-items-center gap-2 w-100{{ delimited ? ' m-0' }}" data-budget-pane="actions">
-        <button type="button" class="btn btn-sm btn-outline-danger"
-                data-action="budget-modal#showPane" data-budget-modal-pane-param="delete">
-            <i class="fa-solid fa-trash me-1" aria-hidden="true"></i>Eliminar
-        </button>
-        {% block primary %}{% endblock %}
+{# El padding vertical de Bootstrap (.75rem) y sin el margen que pone a cada
+   hijo, para que los botones queden alineados con el contenido. El hidden de
+   cada panel, en un envoltorio sin .d-flex: su display !important le gana al
+   de [hidden], y las acciones seguían a la vista junto a la confirmación. #}
+<div class="modal-footer px-4">
+    <div class="w-100 m-0" data-budget-pane="actions">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-danger"
+                    data-action="budget-modal#showPane" data-budget-modal-pane-param="delete">
+                <i class="fa-solid fa-trash me-1" aria-hidden="true"></i>Eliminar
+            </button>
+            {% block primary %}{% endblock %}
+        </div>
     </div>
 
     <form method="post" action="{{ path('budget_delete', {id: budget.id}) }}"
-          class="w-100{{ delimited ? ' m-0' }}" data-budget-pane="delete" hidden>
+          class="w-100 m-0" data-budget-pane="delete" hidden>
         <input type="hidden" name="_token" value="{{ csrf_token('budget_delete' ~ budget.id) }}">
         <p class="small mb-2">{{ bm.delete_message(budget) }}</p>
         <div class="d-flex gap-2">

@@ -190,4 +190,25 @@ class BudgetPeriodTest extends TestCase
 
         $this->assertSame($expected, $period->spanLabel($end));
     }
+
+    /** @return iterable<string, array{Frequency, string, ?string, string}> */
+    public static function arrows(): iterable
+    {
+        yield 'sin fin'                    => [Frequency::Monthly, '2026-01-01', null, 'ene 2026 → sin fin'];
+        yield 'meses'                      => [Frequency::Monthly, '2026-11-01', '2027-02-01', 'nov 2026 → feb 2027'];
+        yield 'un solo periodo'            => [Frequency::Monthly, '2026-12-01', '2026-12-01', 'solo dic 2026'];
+        yield 'trimestres'                 => [Frequency::Quarterly, '2026-01-01', '2027-10-01', 'ene–mar 2026 → oct–dic 2027'];
+        yield 'años'                       => [Frequency::Yearly, '2026-01-01', '2028-01-01', '2026 → 2028'];
+        yield 'semanas: lunes a domingo'   => [Frequency::Weekly, '2026-11-04', '2026-12-21', '2 nov 2026 → 27 dic 2026'];
+        yield 'semanal sin fin'            => [Frequency::Weekly, '2026-11-02', null, '2 nov 2026 → sin fin'];
+    }
+
+    #[DataProvider('arrows')]
+    public function testVigenciaConFlecha(Frequency $frequency, string $first, ?string $last, string $expected): void
+    {
+        $period = BudgetPeriod::containing($frequency, self::day($first));
+        $end = $last === null ? null : BudgetPeriod::containing($frequency, self::day($last));
+
+        $this->assertSame($expected, $period->arrowLabel($end));
+    }
 }

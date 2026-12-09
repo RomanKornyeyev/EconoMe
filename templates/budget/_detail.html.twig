@@ -15,12 +15,12 @@
       salte al cambiar de una a otra:
         · Periodos: los ya empezados de la vista, del más reciente al más
           antiguo, con su resultado;
-        · Importes: el historial, solo lectura (para cambiarlo, «Editar»);
+        · Importes: el historial (budget/_amount_history.html.twig, el de la
+          edición), solo lectura (para cambiarlo, «Editar»);
         · Movimientos: los que cuentan en la vista, los más recientes, y
           «Abrir en Movimientos» para verlos todos.
       Las listas enseñan 6 filas y el resto se desplaza.
-  El pie, con eliminar, es el de la edición (budget/_modal_footer.html.twig),
-  aquí delimitado con una raya.
+  El pie, con eliminar, es el de la edición (budget/_modal_footer.html.twig).
 
   Variables (BudgetController::show()):
     - budget, today, current (periodo en curso: estado de cada cambio)
@@ -156,13 +156,13 @@
             {% elseif periods is empty %}
                 <p class="budget-detail__empty">Aún no ha empezado ningún periodo de {{ viewLabel }}.</p>
             {% else %}
-                <ul class="list-unstyled budget-detail__list mb-0">
+                <ul class="list-unstyled budget-list mb-0">
                     {% for segment in periods %}
                         {% set result = budget_labels.periodResult(view, segment) %}
                         <li>
                             <span class="flex-grow-1 min-w-0 text-truncate">{{ segment.period.label|capitalize }}</span>
                             <span class="text-body-secondary text-nowrap">{{ segment.spent|amount_short }} / {{ segment.limit|money_short(currency) }}</span>
-                            <span class="badge rounded-pill fw-normal border budget-detail__result text-{{ result.tone }}-emphasis bg-{{ result.tone }}-subtle border-{{ result.tone }}-subtle">{{ result.label }}</span>
+                            <span class="badge rounded-pill fw-normal border budget-list__badge text-{{ result.tone }}-emphasis bg-{{ result.tone }}-subtle border-{{ result.tone }}-subtle">{{ result.label }}</span>
                         </li>
                     {% endfor %}
                 </ul>
@@ -171,20 +171,7 @@
 
         {# Importes: el más reciente arriba, como los periodos. #}
         <div class="tab-pane fade" id="budget-pane-amounts" role="tabpanel" aria-labelledby="budget-tab-amounts" tabindex="0">
-            <ul class="list-unstyled budget-detail__list mb-0">
-                {% for change in changes|reverse %}
-                    <li>
-                        <span class="flex-grow-1 min-w-0">
-                            <span class="d-block text-truncate">{{ change.label }}</span>
-                            {% if change.once %}
-                                <span class="d-block small text-body-secondary">Después vuelve a {{ change.baseAmount|money(currency) }}</span>
-                            {% endif %}
-                        </span>
-                        <span class="fw-semibold text-nowrap">{{ change.amount|money(currency) }}</span>
-                        {{ bm.change_status(change.status(current), 'border budget-detail__result') }}
-                    </li>
-                {% endfor %}
-            </ul>
+            {% include 'budget/_amount_history.html.twig' with {budget: budget, changes: changes|reverse, current: current} only %}
         </div>
 
         {# Movimientos #}
@@ -194,7 +181,7 @@
             {% elseif movements.count == 0 %}
                 <p class="budget-detail__empty">No hay movimientos que cuenten en {{ viewLabel }}.</p>
             {% else %}
-                <ul class="list-unstyled budget-detail__list mb-0">
+                <ul class="list-unstyled budget-list mb-0">
                     {% for tx in movements.latest %}
                         <li>
                             <span class="budget-detail__date text-body-secondary">{{ tx.date|date('d') }} {{ months[tx.date|date('n') - 1] }}</span>
@@ -218,7 +205,7 @@
 
 {% if canEdit %}
     {# También uno ya terminado: se puede editar (alargar su fin hace contar el parón). #}
-    {% embed 'budget/_modal_footer.html.twig' with {budget: budget, delimited: true} only %}
+    {% embed 'budget/_modal_footer.html.twig' with {budget: budget} only %}
         {% block primary %}
             <button type="button" class="btn btn-sm btn-primary ms-auto"
                     data-action="budget-modal#open"

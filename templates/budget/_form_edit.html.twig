@@ -1,36 +1,59 @@
 {#
-  Partial AJAX: editar un presupuesto (modal): sus fechas y su importe, en un
+  Partial AJAX: editar un presupuesto (modal): su importe y sus fechas, en un
   solo envío. Devuelve el contenido entero del modal: cabecera, formulario,
-  historial de importes y pie.
+  historial de importes y pie. Del mockup del usuario del 08/12/2026
+  (claude/presupuestos.md §5.2), para que no sea tan alto.
 
-  - Fechas: empieza en / termina en, por periodos, como en el alta. Para dejar
-    de usarlo se le pone fin (claude/presupuestos.md §4.5).
-  - Importe: opcional (vacío, solo cambian las fechas), con los tres alcances
-    (solo un periodo, desde un periodo, todo el historial). Ver §4.4.
-  - «Qué va a pasar», de las dos cosas, que budget-modal pide al servidor al
-    escribir o cambiar algo (budget_preview).
+  De arriba abajo:
+    - Lo que no cambia: el nombre, el tipo, la frecuencia y el ámbito (con un
+      candado que explica por qué), el importe de ahora y la vigencia.
+    - Importe nuevo: opcional (vacío, solo cambian las fechas), con el de ahora
+      de placeholder. Debajo, los tres alcances en un control segmentado
+      («Desde un mes», «Solo un mes», «Todo el historial»; en móvil, «Desde»,
+      «Solo uno», «Todo»), el periodo («A partir de» / «Periodo», salvo con
+      «todo el historial») y la explicación del alcance elegido. Ver §4.4.
+    - Fechas: empieza en / termina en, por periodos, como en el alta. Plegadas
+      («Cambiar»); se abren solas si traen un cambio o un error (tras un 422).
+      Para dejar de usarlo se le pone fin (§4.5).
+    - Historial de importes, plegado (budget/_amount_history.html.twig, con
+      «Quitar»). Abierto tras quitar uno (historyOpen).
+    - «Al guardar» (budget/_preview.html.twig): aparece al escribir el importe
+      o al cambiar las fechas; budget-modal lo pide al servidor
+      (budget_preview).
 
-  El historial va en budget/_amount_history.html.twig, y el pie con eliminar
-  (budget/_modal_footer.html.twig) lo comparte con el detalle.
+  El pie con eliminar (budget/_modal_footer.html.twig) lo comparte con el
+  detalle.
 
   Variables (BudgetController::editView()):
-    - form:      BudgetEditType
-    - budget:    el presupuesto
+    - form:        BudgetEditType
+    - budget:      el presupuesto
     - today
-    - current:   periodo en curso
-    - reference: periodo de referencia (el en curso; el primero si aún no ha
-                 empezado; el último si ya terminó)
-    - amountNow: su importe
-    - changes:   AmountSchedule::changes()
+    - current:     periodo en curso
+    - reference:   periodo de referencia (el en curso; el primero si aún no ha
+                   empezado; el último si ya terminó)
+    - amountNow:   su importe
+    - changes:     AmountSchedule::changes()
+    - historyOpen: el historial, abierto (tras «Quitar»). Por defecto, no.
 #}
 {% import 'budget/_macros.html.twig' as bm %}
+{# El importe sin etiqueta flotante: el tema de la app la pone en los MoneyType
+   (form/bootstrap_5_floating.html.twig), y aquí va encima, como «Fechas». #}
+{% form_theme form.amount 'bootstrap_5_layout.html.twig' %}
 {% set currency = budget.account.currency %}
+{% set frequency = budget.frequency %}
+{% set fem = frequency.value == 'weekly' %}
+{% set one = (fem ? 'una ' : 'un ') ~ frequency.unit %}
 {% set scope = form.scope.vars.value %}
-{% set scopeHints = {
-    once: (budget.frequency.value == 'weekly' ? 'Una ' : 'Un ') ~ budget.frequency.unit ~ ' especial: Navidad, vacaciones… Después vuelve al importe de antes.',
-    from: 'Subidas por inflación o un cambio de hábitos. Lo ya cerrado no cambia.',
-    all:  'Para corregir un error. Recalcula también los periodos cerrados.',
+{% set scopes = {
+    from: {label: 'Desde ' ~ one, short: 'Desde', hint: 'Subidas por inflación o un cambio de hábitos. Lo ya cerrado no cambia.'},
+    once: {label: 'Solo ' ~ one, short: fem ? 'Solo una' : 'Solo uno', hint: one|capitalize ~ ' especial: Navidad, vacaciones… Después vuelve al importe de antes.'},
+    all:  {label: 'Todo el historial', short: 'Todo', hint: 'Para corregir un error. Recalcula también ' ~ (fem ? 'las semanas cerradas' : 'los ' ~ frequency.unitPlural ~ ' cerrados') ~ '.'},
 } %}
+{% set historyOpen = historyOpen ?? false %}
+{# Fechas abiertas si traen algo distinto de lo guardado o un error. #}
+{% set datesOpen = form.start.vars.value != budget.firstPeriod.key
+    or form.end.vars.value != (budget.lastPeriod ? budget.lastPeriod.key : '')
+    or not form.start.vars.valid or not form.end.vars.valid %}
 
 <div class="modal-header px-4">
     <h5 class="modal-title fs-6 fw-semibold" id="budgetModalLabel">Editar presupuesto</h5>
@@ -49,49 +72,48 @@
            el token CSRF caducado #}
         {{ form_errors(form) }}
 
-        {# Lo que no cambia: tipo, ámbito y frecuencia #}
-        <div class="d-flex gap-2 align-items-start rounded-3 bg-body-secondary px-3 py-2 mb-3">
-            <span class="pt-2">{{ bm.dot(budget) }}</span>
-            <div class="min-w-0">
-                <div class="fw-semibold">{{ budget.name }}</div>
-                <div class="small">{{ budget.kindLabel }} · {{ bm.scope_line(budget, today)|lower }}</div>
-                <div class="small text-body-secondary">El tipo, el ámbito y la frecuencia no se cambian: para eso, ponle fin a este y crea otro.</div>
+        {# ── Lo que no cambia: dos filas (nombre e importe; tipo y vigencia). Si
+           la segunda no cabe, la vigencia baja a otra línea, a la derecha. ── #}
+        {% set fixed = 'El tipo, el ámbito y la frecuencia no se cambian: para eso, ponle fin a este y crea otro.' %}
+        <div class="budget-edit__summary rounded-3 bg-body-secondary px-3 py-2 mb-3">
+            <div class="d-flex align-items-center gap-2">
+                {{ bm.dot(budget) }}
+                <span class="fw-semibold text-truncate">{{ budget.name }}</span>
+                <span class="ms-auto text-nowrap">
+                    <span class="budget-edit__amount">{{ amountNow|money_short(currency) }}</span>
+                    <span class="text-body-secondary">/{{ frequency.unit }}</span>
+                </span>
+            </div>
+            <div class="budget-edit__fixed d-flex flex-wrap column-gap-2 text-body-secondary">
+                <span>
+                    {{ budget.expense ? 'Límite' : 'Meta' }} · {{ frequency.adjective }} · {{ budget.accountWide ? 'toda la cuenta' : 'categoría' -}}
+                    &nbsp;<span class="budget-edit__lock" tabindex="0" role="img" aria-label="{{ fixed }}"
+                          data-bs-toggle="tooltip" data-bs-title="{{ fixed }}"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
+                </span>
+                <span class="ms-auto text-nowrap">{{ budget.firstPeriod.arrowLabel(budget.lastPeriod) }}</span>
             </div>
         </div>
 
-        {# Fechas #}
-        <div class="small fw-semibold mb-2">Fechas</div>
-        <div class="row gx-3">
-            <div class="col-md-6">{{ form_row(form.start) }}</div>
-            <div class="col-md-6">{{ form_row(form.end) }}</div>
-        </div>
+        {# ── Importe nuevo, con su alcance ── #}
+        {{ form_row(form.amount, {
+            label_attr: {class: 'small fw-semibold mb-1'},
+            row_attr: {class: 'mb-2'},
+            attr: form.amount.vars.attr|merge({placeholder: amountNow|number_format(2, ',', '')}),
+        }) }}
 
-        {# Importe #}
-        <div class="small fw-semibold mb-2">Importe</div>
-        <p class="small text-body-secondary mb-2">
-            {% if budget.isUpcoming(today) %}
-                Empieza con <span class="text-body">{{ amountNow|money(currency) }}</span> en {{ reference.labelWithArticle }}.
-            {% elseif budget.hasEnded(today) %}
-                Terminó con <span class="text-body">{{ amountNow|money(currency) }}</span> en {{ reference.labelWithArticle }}.
-            {% else %}
-                Ahora: <span class="text-body">{{ amountNow|money(currency) }}</span> en {{ reference.labelWithArticle }}.
-            {% endif %}
-        </p>
-        {{ form_row(form.amount) }}
-
-        <fieldset class="mb-3">
-            <legend class="form-label small text-body-secondary mb-2">{{ form.scope.vars.label }}</legend>
-            <div class="d-flex flex-column gap-2">
+        {# Radios a mano y no con form_widget: el tema de Bootstrap envolvería
+           cada uno en su propio .form-check. #}
+        <fieldset>
+            <legend class="visually-hidden">{{ form.scope.vars.label }}</legend>
+            <div class="budget-segmented">
                 {% for choice in form.scope %}
-                    <label class="budget-option" for="{{ choice.vars.id }}">
-                        <input type="radio" class="form-check-input mt-1 flex-shrink-0"
-                               id="{{ choice.vars.id }}" name="{{ choice.vars.full_name }}" value="{{ choice.vars.value }}"
-                               {{ choice.vars.checked ? 'checked' }}
-                               data-action="budget-modal#toggleApply">
-                        <span>
-                            <span class="d-block fw-semibold">{{ choice.vars.label }}</span>
-                            <span class="d-block small text-body-secondary">{{ scopeHints[choice.vars.value] }}</span>
-                        </span>
+                    {% set option = scopes[choice.vars.value] %}
+                    <input type="radio" class="btn-check"
+                           id="{{ choice.vars.id }}" name="{{ choice.vars.full_name }}" value="{{ choice.vars.value }}"
+                           {{ choice.vars.checked ? 'checked' }}
+                           data-action="budget-modal#toggleApply">
+                    <label class="budget-segmented__option" for="{{ choice.vars.id }}">
+                        <span class="d-sm-none">{{ option.short }}</span><span class="d-none d-sm-inline">{{ option.label }}</span>
                     </label>
                     {% do choice.setRendered %}
                 {% endfor %}
@@ -99,29 +121,75 @@
             {{ form_errors(form.scope) }}
         </fieldset>
 
+        {# El periodo de «desde» y «solo». El hidden, en un envoltorio: con
+           .d-flex en el mismo elemento, Bootstrap lo seguiría enseñando. #}
         <div data-budget-period-row {{ scope == 'all' ? 'hidden' }}>
-            {{ form_row(form.period, {
-                label: scope == 'once' ? 'Periodo' : 'A partir de',
-                help: 'Solo el periodo en curso y los siguientes: lo cerrado no se toca.',
-            }) }}
+            <div class="d-flex align-items-center gap-2 mt-2">
+                {{ form_label(form.period, scope == 'once' ? 'Periodo' : 'A partir de', {label_attr: {class: 'small text-nowrap mb-0'}}) }}
+                {{ form_widget(form.period, {attr: form.period.vars.attr|merge({class: 'form-select-sm'})}) }}
+            </div>
+            {{ form_errors(form.period) }}
+            {# Sin texto de ayuda desde el 08/12/2026 (claude/presupuestos.md §5.3): lo dice la explicación del alcance.
+               'Solo el periodo en curso y los siguientes: lo cerrado no se toca.' #}
         </div>
 
-        <div class="budget-preview" data-budget-preview role="status">
-            {% include 'budget/_preview.html.twig' with {preview: null, error: null, budget: budget} only %}
+        {% for value, option in scopes %}
+            <p class="small text-body-secondary mt-2 mb-0" data-budget-scope-hint="{{ value }}" {{ value != scope ? 'hidden' }}>{{ option.hint }}</p>
+        {% endfor %}
+
+        {# ── Fechas, plegadas ── #}
+        <section class="budget-edit__section">
+            <div class="d-flex align-items-center gap-2">
+                <h6 class="budget-edit__title">Fechas</h6>
+                <button type="button" class="btn btn-link budget-edit__toggle ms-auto"
+                        data-bs-toggle="collapse" data-bs-target="#budgetEditDates"
+                        aria-expanded="{{ datesOpen ? 'true' : 'false' }}" aria-controls="budgetEditDates">
+                    <span class="budget-edit__closed">Cambiar</span><span class="budget-edit__open">Ocultar</span>
+                </button>
+            </div>
+            <div class="collapse{{ datesOpen ? ' show' }}" id="budgetEditDates">
+                <div class="row gx-3 gy-2 pt-2">
+                    {% for field in [form.start, form.end] %}
+                        <div class="col-sm-6">
+                            {{ form_row(field, {
+                                label_attr: {class: 'small mb-1'},
+                                row_attr: {class: 'mb-0'},
+                                attr: field.vars.attr|merge({class: 'form-select-sm'}),
+                            }) }}
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        {# ── Historial de importes, plegado ── #}
+        <section class="budget-edit__section">
+            <button type="button" class="budget-edit__fold"
+                    data-bs-toggle="collapse" data-bs-target="#budgetEditHistory"
+                    aria-expanded="{{ historyOpen ? 'true' : 'false' }}" aria-controls="budgetEditHistory">
+                <span class="budget-edit__title">Historial de importes</span>
+                <i class="fa-solid fa-chevron-down ms-auto" aria-hidden="true"></i>
+            </button>
+            <div class="collapse{{ historyOpen ? ' show' }}" id="budgetEditHistory">
+                <div class="pt-1">
+                    {% include 'budget/_amount_history.html.twig' with {budget: budget, changes: changes, current: current, editable: true} only %}
+                </div>
+                {# Sin nota desde el 08/12/2026 (claude/presupuestos.md §5.3): «Se puede quitar un cambio del periodo
+                   en curso o posterior. Los anteriores solo se corrigen con "Todo el historial".» #}
+            </div>
+        </section>
+
+        {# ── Al guardar ── #}
+        <div data-budget-preview role="status">
+            {% include 'budget/_preview.html.twig' with {preview: null, error: null, budget: budget, today: today} only %}
         </div>
     </div>
 {{ form_end(form) }}
 
-<div class="modal-body px-4 pt-0">
-    <div class="small fw-semibold mb-2">Historial de importes</div>
-    {% include 'budget/_amount_history.html.twig' with {budget: budget, changes: changes, current: current} only %}
-    <p class="small text-body-secondary mb-0">Se puede quitar un cambio del periodo en curso o posterior. Los anteriores solo se corrigen con «Todo el historial».</p>
-</div>
-
 {% embed 'budget/_modal_footer.html.twig' with {budget: budget} only %}
     {% block primary %}
         <button type="submit" form="budgetEditForm" class="btn btn-primary ms-auto">
-            <i class="fa-solid fa-check me-1"></i>Guardar cambios
+            <i class="fa-solid fa-check me-1" aria-hidden="true"></i>Guardar cambios
         </button>
     {% endblock %}
 {% endembed %}

@@ -1,34 +1,46 @@
 {#
-  Historial de importes de un presupuesto en el modal de edición: cada cambio
-  con su estado (vigente, programado, anterior) y «Quitar» en los que se pueden
-  quitar. El detalle lo enseña a su manera, en la pestaña «Importes», con la
-  misma etiqueta de estado (bm.change_status).
+  Historial de importes de un presupuesto: cada cambio con su importe y su
+  estado (vigente, programado, anterior). Lo comparten el modal de edición, del
+  más antiguo al más reciente y con «Quitar» en los que se pueden quitar, y la
+  pestaña «Importes» del detalle, del más reciente al más antiguo y solo
+  lectura (claude/presupuestos.md §4.4). Filas de .budget-list: 6 a la vista y
+  el resto se desplaza.
 
   Variables:
-    - budget, changes (AmountSchedule::changes()), current (periodo en curso)
+    - budget
+    - changes:  AmountSchedule::changes(), en el orden en que se enseñan
+    - current:  periodo en curso (estado de cada cambio y si se puede quitar)
+    - editable: con «Quitar» (la edición). Por defecto, no.
 #}
 {% import 'budget/_macros.html.twig' as bm %}
 {% set currency = budget.account.currency %}
-<ul class="list-unstyled d-flex flex-column gap-2 mb-2">
+{% set editable = editable ?? false %}
+{# Con algún «Quitar», todas las filas le guardan el sitio, para que los
+   importes y los estados sigan en columna. #}
+{% set actions = editable and changes|filter(change => change.isRemovable(current))|length > 0 %}
+<ul class="list-unstyled budget-list mb-0">
     {% for change in changes %}
-        {% set status = change.status(current) %}
-        <li class="d-flex flex-wrap align-items-center gap-2 rounded-3 bg-body-secondary px-3 py-2">
-            <div class="flex-grow-1 min-w-0">
-                <div class="small">{{ change.label }}</div>
+        <li>
+            <span class="flex-grow-1 min-w-0">
+                <span class="d-block text-truncate">{{ change.label }}</span>
                 {% if change.once %}
-                    <div class="small text-body-secondary">Después vuelve a {{ change.baseAmount|money(currency) }}</div>
+                    <span class="d-block small text-body-secondary">Después vuelve a {{ change.baseAmount|money(currency) }}</span>
                 {% endif %}
-            </div>
-            <span class="small fw-semibold text-nowrap">{{ change.amount|money(currency) }}</span>
-            {{ bm.change_status(status) }}
-            {% if change.isRemovable(current) %}
-                <button type="button" class="btn btn-sm btn-outline-secondary py-0"
-                        aria-label="Quitar el cambio: {{ change.label }}"
-                        data-action="budget-modal#post"
-                        data-budget-modal-url-param="{{ path('budget_change_remove', {id: budget.id, key: change.from.key}) }}"
-                        data-budget-modal-token-param="{{ csrf_token('budget_change' ~ budget.id) }}">
-                    Quitar
-                </button>
+            </span>
+            <span class="fw-semibold text-nowrap">{{ change.amount|money(currency) }}</span>
+            {{ bm.change_status(change.status(current), 'border budget-list__badge') }}
+            {% if actions %}
+                <span class="budget-list__action">
+                    {% if change.isRemovable(current) %}
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0"
+                                aria-label="Quitar el cambio: {{ change.label }}"
+                                data-action="budget-modal#post"
+                                data-budget-modal-url-param="{{ path('budget_change_remove', {id: budget.id, key: change.from.key}) }}"
+                                data-budget-modal-token-param="{{ csrf_token('budget_change' ~ budget.id) }}">
+                            Quitar
+                        </button>
+                    {% endif %}
+                </span>
             {% endif %}
         </li>
     {% endfor %}

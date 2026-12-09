@@ -8,8 +8,8 @@ use App\Service\MoneyFormatter;
 
 /**
  * Los textos de cómo va un presupuesto, en un solo sitio: lo que se lee en el
- * panel y el KPI del dashboard, en la página Presupuestos y en «Qué va a pasar»
- * (claude/presupuestos.md §5.3).
+ * panel y el KPI del dashboard, en la página Presupuestos y en «Al guardar» del
+ * modal de edición (claude/presupuestos.md §5.3).
  *
  * Solo pone en palabras lo que ya calculó BudgetEvaluator (la situación,
  * BudgetOutcome, y las cifras): no decide nada. Devuelve **texto plano**, nunca
@@ -281,34 +281,59 @@ final class BudgetLabels
         };
     }
 
-    // ── «Qué va a pasar» ──────────────────────────────────────────────────
+    // ── «Al guardar» (modal de edición) ───────────────────────────────────
 
     /**
-     * Cómo quedaría el periodo en curso con el importe nuevo: «Con 450,00 €,
-     * este mes irías bien: llevas 109,36 € (24 %).»
+     * Cómo queda el periodo en curso con el importe nuevo, en «Al guardar»:
      *
-     * @param array{outcome: BudgetOutcome, spent: string, percent: int, elapsed: int} $current
-     *        el `current` de BudgetEditor::preview()
+     *   - left: lo que queda, a la derecha de su nombre y con el tono de la
+     *     situación: «Te quedan 250 €», «Justo en el límite», «150 € por
+     *     encima»; en una meta, «Te faltan 300 €», «Justo en la meta», «+50 €
+     *     sobre la meta».
+     *   - spent: bajo la barra, «950 € gastados», «1.825 € ingresados».
+     *   - shift: a su lado, qué cambia respecto a ahora si cruza el límite (o
+     *     la meta): «Dejas de pasarte», «Te pasas del límite», «Sigues
+     *     pasándote», «Alcanzas la meta», «Dejas de alcanzar la meta». Si no lo
+     *     cruza, o si el periodo aún no contaba, la situación nueva: «Vas bien»,
+     *     «Vas rápido», «En camino»…
+     *   - bar: texto accesible de la barra, «79 % del límite».
+     *
+     * @param array{spent: string, limit: string, percent: int, outcome: BudgetOutcome, before: ?BudgetOutcome} $current
+     *        el `current` de BudgetEditor::preview(); `before`, la situación
+     *        con el límite de ahora (null si el periodo no contaba)
+     * @return array{left: string, spent: string, shift: string, bar: string}
      */
-    public function previewEffect(Budget $budget, array $current, string $amount): string
+    public function previewCurrent(Budget $budget, array $current): array
     {
         $currency = $this->currency($budget);
-        $head = 'Con ' . $this->money->money($amount, $currency) . ', ' . $budget->getFrequency()->current() . ' ';
-        $spent = $this->money->money($current['spent'], $currency);
+        $expense = $budget->isExpense();
+        $diff = bcsub($current['limit'], $current['spent'], 2);
+        $sign = bccomp($diff, '0', 2);
+        $gap = $this->money->moneyShort(ltrim($diff, '-'), $currency);
+        $before = $current['before'];
+        $after = $current['outcome'];
 
-        return $head . match ($current['outcome']) {
-            BudgetOutcome::Over        => 'pasaría a «Te has pasado»: llevas ' . $spent . '.',
-            BudgetOutcome::Near        => 'quedaría cerca del límite: llevas ' . $spent . ' (' . $current['percent'] . ' %).',
-            BudgetOutcome::Fast        => 'irías rápido: llevas ' . $spent . ' (' . $current['percent'] . ' %) y solo ha pasado el '
-                . $current['elapsed'] . ' % ' . $budget->getFrequency()->ofUnit() . '.',
-            BudgetOutcome::OnTrack     => 'irías bien: llevas ' . $spent . ' (' . $current['percent'] . ' %).',
-            BudgetOutcome::GoalReached => 'la meta ya estaría alcanzada: llevas ' . $spent . '.',
-            BudgetOutcome::GoalPending => 'te faltarían ' . $this->money->money(bcsub($amount, $current['spent'], 2), $currency) . '.',
-            // Un periodo en curso no puede estar cerrado, por venir ni resumido.
-            BudgetOutcome::Running, BudgetOutcome::Met, BudgetOutcome::Exceeded, BudgetOutcome::GoalMissed,
-            BudgetOutcome::Pending, BudgetOutcome::AllMet, BudgetOutcome::MostlyMet, BudgetOutcome::PartlyMet,
-            BudgetOutcome::RarelyMet => throw new \LogicException(sprintf('«Qué va a pasar» no espera la situación %s.', $current['outcome']->value)),
+        $left = match (true) {
+            $sign > 0  => ($expense ? 'Te quedan ' : 'Te faltan ') . $gap,
+            $sign == 0 => $expense ? 'Justo en el límite' : 'Justo en la meta',
+            default    => $expense ? $gap . ' por encima' : '+' . $gap . ' sobre la meta',
         };
+
+        $shift = match (true) {
+            $before === BudgetOutcome::Over && $after === BudgetOutcome::Over => 'Sigues pasándote',
+            $before === BudgetOutcome::Over                                   => 'Dejas de pasarte',
+            $before !== null && $after === BudgetOutcome::Over                => 'Te pasas del límite',
+            $before === BudgetOutcome::GoalPending && $after === BudgetOutcome::GoalReached => 'Alcanzas la meta',
+            $before === BudgetOutcome::GoalReached && $after === BudgetOutcome::GoalPending => 'Dejas de alcanzar la meta',
+            default => $after->title(),
+        };
+
+        return [
+            'left'  => $left,
+            'spent' => $this->money->moneyShort($current['spent'], $currency) . ($expense ? ' gastados' : ' ingresados'),
+            'shift' => $shift,
+            'bar'   => $current['percent'] . ' % del ' . ($expense ? 'límite' : 'objetivo'),
+        ];
     }
 
     // ── Interno ───────────────────────────────────────────────────────────

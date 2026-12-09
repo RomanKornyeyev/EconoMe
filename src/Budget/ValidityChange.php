@@ -3,7 +3,7 @@
 namespace App\Budget;
 
 /**
- * Qué cambia al mover las fechas de un presupuesto, para «Qué va a pasar»: los
+ * Qué cambia al mover las fechas de un presupuesto, para «Al guardar»: los
  * periodos que pasan a contar y los que dejan de contar, el importe inicial
  * nuevo y los cambios de importe que se descartan (claude/presupuestos.md §4.5).
  *

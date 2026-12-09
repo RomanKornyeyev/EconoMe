@@ -363,33 +363,47 @@ class BudgetLabelsTest extends TestCase
         $this->assertSame('', $this->labels->metSuffix($this->row($this->budget(), BudgetOutcome::OnTrack)), 'un periodo: nada');
     }
 
-    // ── «Qué va a pasar» ──────────────────────────────────────────────────
+    // ── «Al guardar» (modal de edición) ───────────────────────────────────
 
-    public function testQueVaAPasarConElPeriodoEnCurso(): void
+    /** El `current` de BudgetEditor::preview(), con lo que lee previewCurrent(). */
+    private static function current(string $spent, string $limit, BudgetOutcome $outcome, ?BudgetOutcome $before): array
     {
-        $expense = $this->budget();
-        $current = fn (BudgetOutcome $outcome, string $spent, int $percent, int $elapsed = 100)
-            => ['outcome' => $outcome, 'spent' => $spent, 'percent' => $percent, 'elapsed' => $elapsed];
-
-        $this->assertSame('Con 500,00 €, este mes pasaría a «Te has pasado»: llevas 696,00 €.',
-            $this->labels->previewEffect($expense, $current(BudgetOutcome::Over, '696.00', 139), '500.00'));
-        $this->assertSame('Con 800,00 €, este mes quedaría cerca del límite: llevas 696,00 € (87 %).',
-            $this->labels->previewEffect($expense, $current(BudgetOutcome::Near, '696.00', 87), '800.00'));
-        $this->assertSame('Con 1.500,00 €, este mes irías bien: llevas 696,00 € (46 %).',
-            $this->labels->previewEffect($expense, $current(BudgetOutcome::OnTrack, '696.00', 46), '1500'));
-        $this->assertSame('Con 100,00 €, esta semana irías rápido: llevas 60,00 € (60 %) y solo ha pasado el 14 % de la semana.',
-            $this->labels->previewEffect($this->budget(frequency: Frequency::Weekly), $current(BudgetOutcome::Fast, '60.00', 60, 14), '100'));
-
-        $income = $this->budget(Budget::TYPE_INCOME, category: null);
-        $this->assertSame('Con 1.000,00 €, este mes la meta ya estaría alcanzada: llevas 1.825,00 €.',
-            $this->labels->previewEffect($income, $current(BudgetOutcome::GoalReached, '1825.00', 183), '1000'));
-        $this->assertSame('Con 5.000,00 €, este mes te faltarían 3.175,00 €.',
-            $this->labels->previewEffect($income, $current(BudgetOutcome::GoalPending, '1825.00', 37), '5000'));
+        return ['spent' => $spent, 'limit' => $limit, 'percent' => BudgetRow::percentOf($spent, $limit), 'outcome' => $outcome, 'before' => $before];
     }
 
-    public function testQueVaAPasarNoEsperaSituacionesCerradas(): void
+    public function testAlGuardarConElPeriodoEnCursoDeUnGasto(): void
     {
-        $this->expectException(\LogicException::class);
-        $this->labels->previewEffect($this->budget(), ['outcome' => BudgetOutcome::Met, 'spent' => '1.00', 'percent' => 0, 'elapsed' => 0], '500');
+        $expense = $this->budget();
+
+        // El mockup: sube de 600 a 1.200 con 950 gastados.
+        $this->assertSame(
+            ['left' => 'Te quedan 250 €', 'spent' => '950 € gastados', 'shift' => 'Dejas de pasarte', 'bar' => '79 % del límite'],
+            $this->labels->previewCurrent($expense, self::current('950.00', '1200.00', BudgetOutcome::Fast, BudgetOutcome::Over)),
+        );
+
+        $over = $this->labels->previewCurrent($expense, self::current('696.00', '500.00', BudgetOutcome::Over, BudgetOutcome::OnTrack));
+        $this->assertSame(['196 € por encima', 'Te pasas del límite'], [$over['left'], $over['shift']]);
+        $this->assertSame('Sigues pasándote', $this->labels->previewCurrent($expense, self::current('696.00', '650.00', BudgetOutcome::Over, BudgetOutcome::Over))['shift']);
+        $this->assertSame('Justo en el límite', $this->labels->previewCurrent($expense, self::current('500.00', '500.00', BudgetOutcome::Near, BudgetOutcome::Over))['left']);
+
+        // Sin cruzar el límite, la situación nueva.
+        $this->assertSame('Cerca del límite', $this->labels->previewCurrent($expense, self::current('450.00', '500.00', BudgetOutcome::Near, BudgetOutcome::OnTrack))['shift']);
+        $this->assertSame('Vas bien', $this->labels->previewCurrent($expense, self::current('100.00', '500.00', BudgetOutcome::OnTrack, BudgetOutcome::OnTrack))['shift']);
+        // Un periodo que aún no contaba (las fechas nuevas lo meten): sin comparación.
+        $this->assertSame('Te has pasado', $this->labels->previewCurrent($expense, self::current('696.00', '500.00', BudgetOutcome::Over, null))['shift']);
+    }
+
+    public function testAlGuardarConElPeriodoEnCursoDeUnaMeta(): void
+    {
+        $income = $this->budget(Budget::TYPE_INCOME, category: null);
+
+        $this->assertSame(
+            ['left' => 'Te faltan 3.175 €', 'spent' => '1.825 € ingresados', 'shift' => 'Dejas de alcanzar la meta', 'bar' => '37 % del objetivo'],
+            $this->labels->previewCurrent($income, self::current('1825.00', '5000.00', BudgetOutcome::GoalPending, BudgetOutcome::GoalReached)),
+        );
+        $reached = $this->labels->previewCurrent($income, self::current('1825.00', '1000.00', BudgetOutcome::GoalReached, BudgetOutcome::GoalPending));
+        $this->assertSame(['+825 € sobre la meta', 'Alcanzas la meta'], [$reached['left'], $reached['shift']]);
+        $this->assertSame('Justo en la meta', $this->labels->previewCurrent($income, self::current('1000.00', '1000.00', BudgetOutcome::GoalReached, BudgetOutcome::GoalReached))['left']);
+        $this->assertSame('En camino', $this->labels->previewCurrent($income, self::current('100.00', '1000.00', BudgetOutcome::GoalPending, BudgetOutcome::GoalPending))['shift']);
     }
 }

@@ -3,8 +3,11 @@ import { Controller } from '@hotwired/stimulus';
 const XHR = { 'X-Requested-With': 'XMLHttpRequest' };
 const SPINNER = '<div class="modal-body p-5 text-center"><span class="spinner-border spinner-border-sm" role="status"></span></div>';
 
-/** Retardo del resumen «Qué va a pasar» mientras se escribe el importe. */
-const PREVIEW_DELAY = 250;
+/**
+ * Retardo de «Al guardar» mientras se escribe el importe: corto, para que la
+ * barra siga al importe casi a cada tecla (antes, 250 ms).
+ */
+const PREVIEW_DELAY = 150;
 
 /** Hueco mínimo entre dos cifras de las llaves de importe del detalle, en px. */
 const SPAN_LABEL_GAP = 6;
@@ -31,11 +34,14 @@ const SPAN_LABEL_ANCHOR = 8;
  * las llaves se colocan midiendo (#fitSpans).
  *
  * En la edición, además:
- *   · «Qué va a pasar» se pide al servidor (budget_preview) al escribir o al
+ *   · «Al guardar» se pide al servidor (budget_preview) al escribir o al
  *     cambiar las fechas, el alcance o el periodo: la lógica de tramos vive solo
- *     en PHP;
+ *     en PHP. Con un importe a medio escribir responde 204 y se deja el que
+ *     había; al cambiarlo, la barra se desliza de donde estaba (#swapPreview);
+ *   · el alcance cambia el rótulo del periodo y su explicación (toggleApply);
  *   · al cambiar las fechas se desactivan los periodos de «solo» y «desde» que
- *     quedan fuera (syncPeriods);
+ *     quedan fuera (syncPeriods). Fechas e historial se pliegan con el
+ *     collapse de Bootstrap, sin JS propio;
  *   · «Quitar» un cambio del historial se guarda al momento y repinta el modal
  *     (post). Como la tabla de detrás queda obsoleta, la página se recarga al
  *     cerrar;
@@ -177,7 +183,10 @@ export default class extends Controller {
     }
   }
 
-  /** Alcance: «Todo el historial» no lleva periodo; «solo» y «desde» lo rotulan distinto. */
+  /**
+   * Alcance: «Todo el historial» no lleva periodo; «solo» y «desde» lo rotulan
+   * distinto. Debajo, la explicación del elegido.
+   */
   toggleApply() {
     const scope = this.contentTarget.querySelector('input[name$="[scope]"]:checked')?.value;
     const row = this.contentTarget.querySelector('[data-budget-period-row]');
@@ -186,9 +195,12 @@ export default class extends Controller {
       const label = row.querySelector('label');
       if (label) label.textContent = scope === 'once' ? 'Periodo' : 'A partir de';
     }
+    for (const hint of this.contentTarget.querySelectorAll('[data-budget-scope-hint]')) {
+      hint.hidden = hint.dataset.budgetScopeHint !== scope;
+    }
   }
 
-  /** «Qué va a pasar»: lo calcula el servidor con el formulario tal cual. */
+  /** «Al guardar»: lo calcula el servidor con el formulario tal cual. */
   preview() {
     const form = this.contentTarget.querySelector('form[data-budget-preview-url]');
     if (!form) return;
@@ -270,11 +282,39 @@ export default class extends Controller {
     try {
       const response = await fetch(form.dataset.budgetPreviewUrl, { method: 'POST', body: new FormData(form), headers: XHR });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      // 204: importe que aún no vale («0», «12a»). Se queda el que había.
+      if (response.status === 204) return;
       const html = await response.text();
-      if (seq === this.#previewSeq) target.innerHTML = html;
+      if (seq === this.#previewSeq) this.#swapPreview(target, html);
     } catch {
       // Es una ayuda: si falla, se queda el resumen anterior y se puede guardar igual.
     }
+  }
+
+  /**
+   * Pinta «Al guardar» nuevo sin que su barra salte: cada pieza que ya estaba
+   * (lo llevado, el exceso, la línea del límite y la marca del de antes) se
+   * pone donde estaba y, en el siguiente pintado, pasa a donde queda; la
+   * transición la pone app.css. Así la barra sigue al importe mientras se
+   * escribe. Sus estilos en línea son solo su ancho o su posición.
+   */
+  #swapPreview(target, html) {
+    const parts = root => {
+      const bar = root.querySelector('.budget-bar');
+      const [fill, over] = bar?.querySelectorAll('.progress-bar') ?? [];
+      return { fill, over, limit: bar?.querySelector('.budget-bar__limit'), was: bar?.querySelector('.budget-bar__was') };
+    };
+    const before = Object.fromEntries(Object.entries(parts(target))
+      .filter(([, element]) => element)
+      .map(([key, element]) => [key, element.getAttribute('style')]));
+
+    target.innerHTML = html;
+
+    const moved = Object.entries(parts(target)).filter(([key, element]) => element && key in before);
+    const after = moved.map(([, element]) => element.getAttribute('style'));
+    moved.forEach(([key, element]) => element.setAttribute('style', before[key]));
+    void target.offsetWidth; // fija el punto de partida antes de moverlas
+    moved.forEach(([, element], i) => element.setAttribute('style', after[i]));
   }
 
   #render(html) {
@@ -286,7 +326,7 @@ export default class extends Controller {
     this.toggleScope();
     this.syncPeriods();
     // Tras un 422 el formulario vuelve con lo que se había puesto (importe o
-    // fechas nuevas): que el resumen lo refleje.
+    // fechas nuevas): que «Al guardar» lo refleje.
     if (this.contentTarget.querySelector('form[data-budget-preview-url]')) {
       this.preview();
     }

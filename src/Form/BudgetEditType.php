@@ -24,10 +24,10 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * hacia delante, pero no más atrás (validityChoices()).
  *
  * El importe es opcional: vacío, solo cambian las fechas. Empieza vacío, con el
- * vigente como placeholder: relleno, el resumen anunciaría cambios antes de
- * tocar nada. Con importe hacen falta el alcance y, salvo con «todo el
- * historial», el periodo, que tiene que caer dentro de las fechas elegidas
- * (validate()). «Solo» y «desde» ofrecen el periodo en curso y los siguientes:
+ * vigente como placeholder (lo pone la plantilla): relleno, el resumen
+ * anunciaría cambios antes de tocar nada. Con importe hacen falta el alcance
+ * y, salvo con «todo el historial», el periodo, que tiene que caer dentro de
+ * las fechas elegidas (validate()). «Solo» y «desde» ofrecen el periodo en curso y los siguientes:
  * lo cerrado no se toca. budget-modal desactiva los que quedan fuera de las
  * fechas al cambiarlas.
  */
@@ -82,21 +82,24 @@ class BudgetEditType extends AbstractType
                 'input' => 'string',
                 'currency' => $budget->getAccount()->getCurrency(),
                 'constraints' => [new Assert\Positive(message: 'El importe tiene que ser mayor que 0.')],
-                'help' => 'Déjalo vacío para cambiar solo las fechas.',
+                // Sin texto de ayuda desde el 08/12/2026 (claude/presupuestos.md §5.3); se deja por si vuelve.
+                // 'help' => 'Déjalo vacío para cambiar solo las fechas.',
                 'attr' => [
                     'pattern' => '[0-9]+([.,][0-9]{1,2})?',
                     'inputmode' => 'decimal',
                     'autocomplete' => 'off',
                 ],
             ])
+            // En el orden del control segmentado del modal, que pone sus propios
+            // rótulos con la frecuencia («Desde un mes», «Solo una semana»).
             ->add('scope', ChoiceType::class, [
                 'label' => '¿A qué periodos se aplica?',
                 'expanded' => true,
                 'required' => false,
                 'placeholder' => false,
                 'choices' => [
-                    'Solo un periodo' => self::SCOPE_ONCE,
                     'Desde un periodo en adelante' => self::SCOPE_FROM,
+                    'Solo un periodo' => self::SCOPE_ONCE,
                     'Todo el historial' => self::SCOPE_ALL,
                 ],
             ])

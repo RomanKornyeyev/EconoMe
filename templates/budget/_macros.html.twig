@@ -23,9 +23,11 @@
 {# Barra de dinero. label: texto accesible de la barra. mark: dónde va la
    línea del límite (BudgetRow::limitMark): al final si no se ha superado; si
    se ha superado, la barra es lo llevado, la línea queda dentro y el exceso va
-   rayado (rojo en un gasto, verde en una meta). Todo <span>: la lista de móvil
-   la mete dentro de un <button>. #}
-{% macro bar(percent, tone, label = '', mark = null) %}
+   rayado (rojo en un gasto, verde en una meta). was: dónde caía el límite de
+   antes, con una marca discontinua («Al guardar» del modal de edición;
+   BudgetRow::wasMarkOf). Todo <span>: la lista de móvil la mete dentro de un
+   <button>. #}
+{% macro bar(percent, tone, label = '', mark = null, was = null) %}
     <span class="budget-bar" role="img" aria-label="{{ label }}">
         <span class="progress budget-bar__track">
             {% if mark is null or mark >= 100 %}
@@ -35,6 +37,9 @@
                 <span class="progress-bar budget-stripes budget-stripes--{{ tone }}" style="width: {{ 100 - mark }}%"></span>
             {% endif %}
         </span>
+        {% if was is not null %}
+            <span class="budget-bar__was" style="left: {{ was }}%"></span>
+        {% endif %}
         {% if mark is not null %}
             <span class="budget-bar__limit" style="left: {{ mark }}%"></span>
         {% endif %}
@@ -92,9 +97,9 @@
 {% endmacro %}
 
 {# Etiqueta del estado de un cambio de importe (AmountChange::status()):
-   «Vigente», «Programado» o «Anterior». En el historial del modal de edición y
-   en la pestaña «Importes» del detalle, que la lleva con borde (class: clases
-   de más; los colores del borde ya van puestos). #}
+   «Vigente», «Programado» o «Anterior», en el historial de importes
+   (budget/_amount_history.html.twig). class: clases de más; los colores del
+   borde ya van puestos. #}
 {% macro change_status(status, class = '') -%}
     <span class="badge rounded-pill fw-normal {{ {current: 'bg-success-subtle text-success-emphasis border-success-subtle', upcoming: 'bg-primary-subtle text-primary-emphasis border-primary-subtle', past: 'bg-body-tertiary text-body-secondary border-secondary-subtle'}[status] }} {{ class }}">
         {{- {current: 'Vigente', upcoming: 'Programado', past: 'Anterior'}[status] -}}
