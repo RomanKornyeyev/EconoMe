@@ -124,7 +124,8 @@
            class="d-block bg-body-secondary rounded-3 p-3 h-100 text-reset text-decoration-none">
             <div class="text-muted small text-uppercase mb-1">Presupuestos</div>
             {# Cifra, lo que la acompaña y una nota: BudgetLabels::kpi(). La lista
-               de «En riesgo» se recorta; el resto de notas pueden partirse. #}
+               de «En riesgo» (comentada allí desde el 09/12/2026) se recorta; el
+               resto de notas pueden partirse. #}
             {% set kpi = budget_labels.kpi(panel) %}
             <div class="d-flex align-items-baseline flex-wrap column-gap-2">
                 <span class="fs-5 fw-semibold">{{ kpi.value }}</span>

@@ -312,7 +312,8 @@ class BudgetLabelsTest extends TestCase
             $this->labels->kpi(self::panel('future', true, '2027', [$this->row($budget, BudgetOutcome::Pending)])));
 
         $risky = [$named('Ocio', BudgetOutcome::OnTrack), $named('Restaurantes', BudgetOutcome::Near), $named('Alimentación', BudgetOutcome::Over)];
-        $this->assertSame(['value' => '1 de 3', 'unit' => 'van bien', 'note' => 'En riesgo: Restaurantes, Alimentación', 'tone' => 'warning'],
+        // Sin la lista de «En riesgo» desde el 09/12/2026 (comentada en kpi()).
+        $this->assertSame(['value' => '1 de 3', 'unit' => 'van bien', 'note' => '', 'tone' => 'warning'],
             $this->labels->kpi(self::panel('current', false, 'noviembre 2026', $risky)));
         $this->assertSame(['value' => '1 de 1', 'unit' => 'van bien', 'note' => 'Todo en orden', 'tone' => 'success'],
             $this->labels->kpi(self::panel('current', false, 'noviembre 2026', [$named('Ocio', BudgetOutcome::OnTrack)])));

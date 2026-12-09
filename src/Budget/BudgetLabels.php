@@ -261,9 +261,12 @@ final class BudgetLabels
             $panel->tense === 'current' && $started > 0 => [
                 'value' => $panel->goodCount() . ' de ' . $started,
                 'unit'  => 'van bien',
+                // Sin la lista de «En riesgo» desde el 09/12/2026 (ya la dice el
+                // panel, por urgencia); se deja por si vuelve.
                 'note'  => $panel->atRisk() === []
                     ? 'Todo en orden'
-                    : 'En riesgo: ' . implode(', ', array_map(fn (BudgetRow $row) => $row->budget->getName(), $panel->atRisk())),
+                    : '',
+                    // : 'En riesgo: ' . implode(', ', array_map(fn (BudgetRow $row) => $row->budget->getName(), $panel->atRisk())),
                 'tone'  => $panel->atRisk() === [] ? 'success' : 'warning',
             ],
             $panel->tense === 'past' => [
