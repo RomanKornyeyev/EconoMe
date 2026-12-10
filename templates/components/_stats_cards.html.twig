@@ -126,17 +126,26 @@
         <a href="{{ panel.empty ? path('budget_index', {account: currentAccount.id}) : '#presupuestos' }}"
            class="d-block bg-body-secondary border rounded shadow-sm p-3 h-100 text-reset text-decoration-none">
             <div class="text-muted small text-uppercase mb-1">Presupuestos</div>
-            {# Cifra, lo que la acompaña y una nota: BudgetLabels::kpi(). La lista
-               de «En riesgo» (comentada allí desde el 09/12/2026) se recorta; el
-               resto de notas pueden partirse. #}
+            {# Cifra y lo que la acompaña, en una sola línea: BudgetLabels::kpi().
+               Si todo va bien (tono success, «Todo en orden»), un check verde al
+               final; la nota queda solo para lectores de pantalla. #}
             {% set kpi = budget_labels.kpi(panel) %}
             <div class="d-flex align-items-baseline flex-wrap column-gap-2">
                 <span class="fs-5 fw-semibold">{{ kpi.value }}</span>
                 {% if kpi.unit %}<span class="small text-body-secondary">{{ kpi.unit }}</span>{% endif %}
+                {% if kpi.tone == 'success' %}
+                    <i class="fa-solid fa-circle-check text-success" aria-hidden="true"></i>
+                    <span class="visually-hidden">{{ kpi.note }}</span>
+                {% endif %}
             </div>
+            {# Sin segunda línea desde el 10/12/2026: ni «Todo en orden», ni «7 de
+               10» del año, ni «1 aún en curso», ni «Aún no ha empezado», ni la
+               invitación a crear el primero. kpi() las sigue dando; se deja por si
+               vuelve. La lista de «En riesgo» ya iba comentada allí (09/12/2026).
             {% if kpi.note %}
                 <div class="small {{ kpi.tone == 'secondary' ? 'text-body-secondary' : 'text-' ~ kpi.tone ~ '-emphasis' }}{{ kpi.tone == 'warning' ? ' text-truncate' }}">{{ kpi.note }}</div>
             {% endif %}
+            #}
         </a>
     </div>
 </div>

@@ -227,7 +227,10 @@ final class BudgetLabels
     /**
      * La tarjeta «Presupuestos» de los KPIs: la cifra grande, lo que la
      * acompaña y una nota debajo, con su tono (primary, secondary, success o
-     * warning). unit y note pueden ir vacías.
+     * warning). unit y note pueden ir vacías. Desde el 10/12/2026 la tarjeta
+     * no pinta la nota (comentada en components/_stats_cards.html.twig): con
+     * tono success pone un check verde y deja la nota para lectores de
+     * pantalla.
      *
      * @return array{value: string, unit: string, note: string, tone: string}
      */
@@ -245,7 +248,11 @@ final class BudgetLabels
 
             return [
                 'value' => $percent === null ? '—' : $percent . ' %',
-                'unit'  => 'de periodos cumplidos',
+                // «84 % cumplidos» desde el 10/12/2026, como la cabecera corta
+                // del panel: «de periodos cumplidos» partía la línea en lg, y
+                // la tarjeta va en una sola.
+                'unit'  => 'cumplidos',
+                // 'unit'  => 'de periodos cumplidos',
                 'note'  => $panel->periodsClosed() > 0 ? $panel->periodsMet() . ' de ' . $panel->periodsClosed() : '',
                 'tone'  => 'secondary',
             ];
