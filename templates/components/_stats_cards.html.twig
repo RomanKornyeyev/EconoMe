@@ -35,10 +35,10 @@
 
                 {# Los recurrentes activos son un acceso, no una cifra que merezca
                    tarjeta propia: desde la v1.6.0 su hueco es el de presupuestos. #}
-                <a href="{{ path('recurring_index', {account: currentAccount.id}) }}"
+                {# <a href="{{ path('recurring_index', {account: currentAccount.id}) }}"
                    class="btn btn-sm btn-outline-secondary rounded-pill flex-shrink-0 py-1">
                     <i class="fa-solid fa-rotate me-1"></i>{{ activeRecurrings }} recurrente{{ activeRecurrings == 1 ? '' : 's' }}
-                </a>
+                </a> #}
             </div>
 
             <div class="dash-balance fw-semibold {{ balance >= 0 ? 'text-success' : 'text-danger' }}">
