@@ -73,6 +73,11 @@ algo nuevo encaja en una, que se llame así:
   - «Importes» es el mismo historial que el del modal de edición
     (`budget/_amount_history.html.twig`, con `editable` para «Quitar»). Las
     listas de los dos modales son `.budget-list`.
+  - También se abre desde las filas del panel del dashboard, con el mismo
+    contenedor (`budget/_modal.html.twig`) y `budget-modal` envolviendo la
+    tarjeta. `budget_show?from=dashboard` hace que «Abrir en Movimientos»
+    vuelva al dashboard (sin `back=budget`), y `back()` acepta el Referer del
+    dashboard tras eliminar.
 - **El modal de edición** pliega fechas e historial con el collapse de
   Bootstrap, sin JS propio. Lo que hay que saber:
   - El importe usa `bootstrap_5_layout` (`{% form_theme form.amount … %}`) y

@@ -314,15 +314,8 @@
     </button>
 {% endif %}
 
-{# Contenedor del detalle, el alta y la edición. El contenido entero (cabecera
-   incluida) lo pinta el servidor: budget/_detail.html.twig, _form_new o
-   _form_edit. En móvil, .budget-modal lo convierte en panel inferior (app.css). #}
-<div class="modal fade budget-modal" id="budgetModal" tabindex="-1" aria-labelledby="budgetModalLabel" aria-hidden="true"
-     data-budget-modal-target="modal">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content bg-body-tertiary" data-budget-modal-target="content"></div>
-    </div>
-</div>
+{# Contenedor del detalle, el alta y la edición. #}
+{% include 'budget/_modal.html.twig' %}
 
 </div> {# /budget-modal #}
 {% endif %}

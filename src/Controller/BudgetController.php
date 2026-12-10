@@ -129,10 +129,10 @@ class BudgetController extends AbstractController
     // ── Detalle ──────────────────────────────────────────────────────────────
 
     /**
-     * Detalle de un presupuesto (modal), desde la tabla: cómo va ahora, cómo fue
-     * en el periodo que se mira y, en pestañas, sus periodos, su historial de
-     * importes y sus movimientos. Sin XHR no hay página que pintar: a la tabla,
-     * en ese periodo.
+     * Detalle de un presupuesto (modal), desde la tabla o desde el panel del
+     * dashboard (?from=dashboard): cómo va ahora, cómo fue en el periodo que se
+     * mira y, en pestañas, sus periodos, su historial de importes y sus
+     * movimientos. Sin XHR no hay página que pintar: a la tabla, en ese periodo.
      */
     #[Route('/{id}', name: 'show', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function show(Budget $budget, Request $request): Response
@@ -172,6 +172,7 @@ class BudgetController extends AbstractController
                 'movements' => $movements,
                 'canEdit'   => $this->isGranted('ACCOUNT_EDIT', $account),
                 'today'     => $today,
+                'fromDashboard' => $request->query->getString('from') === 'dashboard',
             ]),
         ]);
     }
@@ -382,13 +383,13 @@ class BudgetController extends AbstractController
         return $this->back($request, $account);
     }
 
-    // ── Del panel del dashboard a los movimientos ───────────────────────────
+    // ── Del detalle a los movimientos ───────────────────────────────────────
 
     /**
-     * Salto de una fila del panel (o del detalle de la página) a sus
-     * movimientos: el ámbito y el tipo del presupuesto en las fechas que se
-     * miraban. Hace escala aquí, como el drill-down del donut, para dejar un
-     * flash que diga qué se ha filtrado y ofrezca la vuelta: al dashboard o, con
+     * Salto de «Abrir en Movimientos» del detalle (hasta el 10/12/2026, también
+     * de cada fila del panel del dashboard) a sus movimientos: el ámbito y el
+     * tipo del presupuesto en las fechas que se miraban. Hace escala aquí, como
+     * el drill-down del donut, para dejar un flash que diga qué se ha filtrado y ofrezca la vuelta: al dashboard o, con
      * ?back=budget, a la página de presupuestos, en el mismo periodo.
      */
     #[Route('/{id}/transactions', name: 'transactions', methods: ['GET'], requirements: ['id' => '\d+'])]
@@ -457,17 +458,17 @@ class BudgetController extends AbstractController
     }
 
     /**
-     * Vuelta tras eliminar: a la tabla tal y como estaba (periodo,
-     * filtros y página), que es la página desde la que se envían, tanto en una
-     * fila como en el modal. Solo se fía de un Referer de esa misma página; si
-     * no, a la tabla de la cuenta.
+     * Vuelta tras eliminar: a la página desde la que se envía, tal y como
+     * estaba (periodo, filtros y página): la tabla, en una fila o en el modal,
+     * o el dashboard, en el modal de su panel. Solo se fía de un Referer de una
+     * de esas dos páginas; si no, a la tabla de la cuenta.
      */
     private function back(Request $request, Account $account): Response
     {
         $referer = parse_url((string) $request->headers->get('referer'));
         if (\is_array($referer)
             && ($referer['host'] ?? null) === $request->getHost()
-            && ($referer['path'] ?? null) === $this->generateUrl('budget_index')) {
+            && \in_array($referer['path'] ?? null, [$this->generateUrl('budget_index'), $this->generateUrl('dashboard')], true)) {
             return $this->redirect($referer['path'] . (isset($referer['query']) ? '?' . $referer['query'] : ''));
         }
 

@@ -10,9 +10,12 @@
 
     Gastos arriba e ingresos debajo, cada grupo con su separador y por
     urgencia (BudgetPanel::byType). Se ven 3 filas y el resto tras «Ver N más».
-    Cada fila lleva a sus movimientos de esas fechas (budget_transactions). Entre
-    vistas solo cambia la cabecera: «día 11 de 30», «mes cerrado · cumpliste 3
-    de 5», «75 % de periodos cumplidos».
+    Cada fila abre el detalle del presupuesto (budget_show), el mismo modal que
+    en la página Presupuestos, en el periodo del selector del dashboard. Hasta el
+    10/12/2026 llevaba a sus movimientos (budget_transactions); ahora se llega
+    desde la pestaña «Movimientos» del detalle. Entre vistas solo cambia la
+    cabecera: «día 11 de 30», «mes cerrado · cumpliste 3 de 5», «75 % de
+    periodos cumplidos».
 
     Sale siempre, debajo de los gráficos. Si ningún presupuesto cubre el periodo
     (o la cuenta no tiene), un texto genérico con el botón para gestionarlos.
@@ -26,6 +29,7 @@
 {% set visible = 3 %}
 {% set hint = budget_labels.panelHint(panel) %}
 
+<div data-controller="budget-modal">
 <div class="card border shadow-sm mb-3" id="presupuestos">
     {# align-items-baseline: el título y lo pequeño (lo que se mira, la leyenda,
        «Gestionar») sobre la misma línea; centrados, lo pequeño quedaba un poco
@@ -84,8 +88,11 @@
             {% set situation = budget_labels.situation(row) %}
             {% set amount = budget_labels.amount(row) %}
 
-            <a href="{{ path('budget_transactions', {id: budget.id, from: row.from.start|date('Y-m-d'), to: row.to.end|date('Y-m-d'), year: year, month: month}) }}"
-               class="list-group-item list-group-item-action budget-row">
+            {# from: dashboard, para que «Abrir en Movimientos» y eliminar
+               vuelvan aquí y no a la página Presupuestos. #}
+            <button type="button" class="list-group-item list-group-item-action budget-row"
+                    data-action="budget-modal#open"
+                    data-budget-modal-url-param="{{ path('budget_show', {id: budget.id, year: year, month: month, from: 'dashboard'}) }}">
                 <span class="budget-row__name">
                     {{ bm.dot(budget) }}<span class="text-truncate">{{ budget.name }}</span>
                 </span>
@@ -110,7 +117,7 @@
                 <span class="budget-row__amount">
                     <strong>{{ amount.strong }}</strong> {{ amount.rest }}
                 </span>
-            </a>
+            </button>
         {% endfor %}
     </div>
     {% if panel.rows|length > visible %}</div>{% endif %}
@@ -124,3 +131,7 @@
     {% endif %}
     {% endif %}
 </div>
+
+{# Detalle (y desde él, edición) de cada fila. #}
+{% include 'budget/_modal.html.twig' %}
+</div> {# /budget-modal #}
