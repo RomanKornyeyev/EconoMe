@@ -13,6 +13,9 @@
     incomeRatio y savingsRatio vienen calculados de DashboardController: son
     datos del período, no presentación. budgetPanel (BudgetEvaluator) alimenta
     la tarjeta de presupuestos.
+
+    Las tarjetas llevan el borde, la sombra y el redondeo de las de los gráficos
+    y el panel de presupuestos (border rounded shadow-sm, como .card).
 #}
 <div class="row g-3 mb-3"
      data-tour-step="2"
@@ -21,7 +24,7 @@
 
     {# ── Balance (tarjeta protagonista en móvil) ───────────────────────── #}
     <div class="col-12 col-lg-3 order-first">
-        <div class="bg-body-secondary rounded-3 p-3 h-100">
+        <div class="bg-body-secondary border rounded shadow-sm p-3 h-100">
             <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                 <div class="text-muted small text-uppercase">
                     Balance <span class="fw-normal">(total)</span>
@@ -101,7 +104,7 @@
 
     {# ── Ingresos, gastos y recurrentes: tarjetas sueltas solo en lg ───── #}
     <div class="col-lg-3 d-none d-lg-block">
-        <div class="bg-body-secondary rounded-3 p-3 h-100">
+        <div class="bg-body-secondary border rounded shadow-sm p-3 h-100">
             <div class="text-muted small text-uppercase mb-1">Ingresos de {{ periodLabel }}</div>
             <div class="fs-5 fw-semibold text-success">
                 +{{ periodIncome|number_format(2, ',', '.') }}
@@ -109,7 +112,7 @@
         </div>
     </div>
     <div class="col-lg-3 d-none d-lg-block">
-        <div class="bg-body-secondary rounded-3 p-3 h-100">
+        <div class="bg-body-secondary border rounded shadow-sm p-3 h-100">
             <div class="text-muted small text-uppercase mb-1">Gastos de {{ periodLabel }}</div>
             <div class="fs-5 fw-semibold text-danger">
                 -{{ periodExpense|number_format(2, ',', '.') }}
@@ -121,7 +124,7 @@
     {% set panel = budgetPanel %}
     <div class="col-lg-3 d-none d-lg-block">
         <a href="{{ panel.empty ? path('budget_index', {account: currentAccount.id}) : '#presupuestos' }}"
-           class="d-block bg-body-secondary rounded-3 p-3 h-100 text-reset text-decoration-none">
+           class="d-block bg-body-secondary border rounded shadow-sm p-3 h-100 text-reset text-decoration-none">
             <div class="text-muted small text-uppercase mb-1">Presupuestos</div>
             {# Cifra, lo que la acompaña y una nota: BudgetLabels::kpi(). La lista
                de «En riesgo» (comentada allí desde el 09/12/2026) se recorta; el
