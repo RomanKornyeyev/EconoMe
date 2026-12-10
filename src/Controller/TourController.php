@@ -15,7 +15,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class TourController extends AbstractController
 {
     /** Tours de onboarding existentes. Añadir aquí los nuevos. */
-    public const TOURS = ['dashboard', 'transactions', 'categories', 'accounts'];
+    public const TOURS = ['dashboard', 'transactions', 'categories', 'accounts', 'budgets'];
 
     #[Route('/tour/{name}/complete', name: 'tour_complete', methods: ['POST'])]
     public function complete(string $name, Request $request, EntityManagerInterface $em): Response

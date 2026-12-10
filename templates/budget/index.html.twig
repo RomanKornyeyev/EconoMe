@@ -19,6 +19,7 @@
     {% include 'partials/_no_account.html.twig' with {message: 'Crea tu primera cuenta para empezar a usar presupuestos.'} %}
 {% else %}
 {% import 'budget/_macros.html.twig' as bm %}
+{% import 'partials/macros/_tour.html.twig' as tour %}
 
 {# Un lector solo consulta: sin altas, cambios ni eliminar. #}
 {% set canEdit  = is_granted('ACCOUNT_EDIT', currentAccount) %}
@@ -26,6 +27,10 @@
 {% set newUrl   = path('budget_new', {account: currentAccount.id}) %}
 {% set hint     = budget_labels.panelHint(panel) %}
 
+{# Tour: cuenta y periodo, nuevo y tabla. La tabla solo sale con presupuestos
+   (el tour se salta lo que no está en la página); los filtros se explican solos. #}
+{% set newTourText = 'Pon un límite a lo que gastas o una meta a lo que ingresas, para toda la cuenta o para una categoría.' %}
+<div {{ tour.attrs('budgets') }}>
 {# pb-5 por debajo de lg: el FAB flota sobre el final de la página. #}
 <div class="pb-5 pb-lg-0" data-controller="budget-modal">
 
@@ -38,13 +43,20 @@
     <div class="order-1 order-lg-4 ms-auto d-flex align-items-center gap-2">
         {% if canEdit %}
             <button type="button" class="btn btn-primary btn-sm d-none d-lg-inline-flex align-items-center"
-                    data-action="budget-modal#open" data-budget-modal-url-param="{{ newUrl }}">
+                    data-action="budget-modal#open" data-budget-modal-url-param="{{ newUrl }}"
+                    data-tour-step="2"
+                    data-tour-title="Crea presupuestos"
+                    data-tour-text="{{ newTourText }}">
                 <i class="fa-solid fa-plus me-1"></i>Nuevo presupuesto
             </button>
         {% endif %}
+        {{ tour.help_button() }}
     </div>
 
-    <div class="dash-header__controls order-2 d-flex align-items-center gap-2">
+    <div class="dash-header__controls order-2 d-flex align-items-center gap-2"
+         data-tour-step="1"
+         data-tour-title="Cuenta y período"
+         data-tour-text="Los presupuestos son de la cuenta seleccionada y los ven todos sus miembros. El período decide qué tramo de cada uno ves.">
         <div class="dash-header__account flex-grow-1 flex-lg-grow-0">
             {# La categoría es de cada cuenta: al cambiar de cuenta se suelta. #}
             {% include 'partials/_account_selector.html.twig' with {
@@ -153,7 +165,11 @@
 </form>
 
 {# ── Tabla (lg+) y lista (móvil) ── #}
-<div class="card border shadow-sm" id="presupuestos-tabla">
+<div class="card border shadow-sm" id="presupuestos-tabla"
+     data-tour-step="3"
+     data-tour-title="Cómo vas"
+     data-tour-text="Cada presupuesto con lo que llevas en el período, por urgencia. Pulsa uno para ver su detalle: sus periodos, su historial de importes y sus movimientos{{ canEdit ? '; desde ahí también lo editas' }}."
+     data-tour-side="top">
     <div class="card-header bg-body-tertiary border-bottom d-flex flex-wrap align-items-center column-gap-3 row-gap-1">
         {% if panel.empty %}
             <span class="small text-body-secondary">{{ panel.label|capitalize }}</span>
@@ -307,9 +323,13 @@
 
 {% if canEdit %}
     {# «Nuevo presupuesto» por debajo de lg: sustituye al botón de la cabecera. #}
+    {# Mismo paso del tour que el botón de la cabecera: sale el visible. #}
     <button type="button" class="dash-fab btn btn-primary rounded-circle shadow position-fixed bottom-0 end-0 m-3 d-lg-none"
             aria-label="Nuevo presupuesto"
-            data-action="budget-modal#open" data-budget-modal-url-param="{{ newUrl }}">
+            data-action="budget-modal#open" data-budget-modal-url-param="{{ newUrl }}"
+            data-tour-step="2"
+            data-tour-title="Crea presupuestos"
+            data-tour-text="{{ newTourText }}">
         <i class="fa-solid fa-plus"></i>
     </button>
 {% endif %}
@@ -318,6 +338,7 @@
 {% include 'budget/_modal.html.twig' %}
 
 </div> {# /budget-modal #}
+</div> {# /tour #}
 {% endif %}
 {% endblock %}
 
