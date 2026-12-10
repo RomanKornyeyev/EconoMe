@@ -30,7 +30,14 @@
 {% set hint = budget_labels.panelHint(panel) %}
 
 <div data-controller="budget-modal">
-<div class="card border shadow-sm mb-3" id="presupuestos">
+{# Paso 4 del tour; el texto cambia si no hay presupuestos que pulsar. #}
+<div class="card border shadow-sm mb-3" id="presupuestos"
+     data-tour-step="4"
+     data-tour-title="Tus presupuestos"
+     data-tour-text="{{ panel.empty
+         ? 'Pon un límite a lo que gastas o una meta a lo que ingresas, y aquí verás cómo vas en el período seleccionado.'
+         : 'Cómo van tus presupuestos en el período seleccionado. Pulsa uno para ver su detalle, o entra en «Gestionar» para crearlos y editarlos.' }}"
+     data-tour-side="top">
     {# align-items-baseline: el título y lo pequeño (lo que se mira, la leyenda,
        «Gestionar») sobre la misma línea; centrados, lo pequeño quedaba un poco
        más alto. #}
