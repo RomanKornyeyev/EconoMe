@@ -1,7 +1,7 @@
 [
     {
         "version": "v1.6.0",
-        "date": "2026-11-11",
+        "date": "2026-12-10",
         "title": "Presupuestos",
         "changes": [
             {
@@ -10,15 +10,19 @@
             },
             {
                 "type": "feat",
-                "text": "El dashboard muestra cómo van tus presupuestos en el periodo que miras y, en los ya cerrados, si los cumpliste."
+                "text": "El dashboard muestra cómo van tus presupuestos en el periodo que miras y, en los ya cerrados, si los cumpliste. Pulsa uno para ver su detalle."
             },
             {
-                "type": "improvement",
-                "text": "El importe de un presupuesto puede cambiar solo para un periodo o a partir de una fecha, sin alterar lo ya cerrado."
+                "type": "feat",
+                "text": "El importe de un presupuesto puede cambiar solo para un periodo o a partir de una fecha, sin alterar lo ya cerrado. Ideal para presupuestos que suben o bajan con el tiempo. Puedes ver el histórico de cambios y el detalle de cada periodo."
             },
             {
-                "type": "improvement",
+                "type": "feat",
                 "text": "Al eliminar una categoría se avisa si también se borrará su presupuesto."
+            },
+            {
+                "type": "feat",
+                "text": "Tutorial de la sección «Presupuestos» y nuevo paso en el del dashboard."
             }
         ]
     },
