@@ -45,7 +45,7 @@
 {% set one = (fem ? 'una ' : 'un ') ~ frequency.unit %}
 {% set scope = form.scope.vars.value %}
 {% set scopes = {
-    from: {label: 'Desde ' ~ one, short: 'Desde', hint: 'Subidas por inflación o un cambio de hábitos. Lo ya cerrado no cambia.'},
+    from: {label: 'Desde ' ~ one, short: 'Desde', hint: 'Subidas por inflación o un cambio de hábitos. Lo anterior no cambia.'},
     once: {label: 'Solo ' ~ one, short: fem ? 'Solo una' : 'Solo uno', hint: one|capitalize ~ ' especial: Navidad, vacaciones… Después vuelve al importe de antes.'},
     all:  {label: 'Todo el historial', short: 'Todo', hint: 'Para corregir un error. Recalcula también ' ~ (fem ? 'las semanas cerradas' : 'los ' ~ frequency.unitPlural ~ ' cerrados') ~ '.'},
 } %}

@@ -87,7 +87,8 @@ class BudgetEditor
      *    el periodo en curso si le afecta, con el límite nuevo y con el de
      *    ahora; `discarded`, los cambios que se pierden; `replaced`, con «todo
      *    el historial», sus importes si tenía más de uno; `flips`, los periodos
-     *    cerrados que cambian de resultado.
+     *    cerrados que cambian de resultado (con cualquier alcance que llegue a
+     *    ellos).
      *  - unchanged: la edición entera no cambia nada.
      *
      * @return array{
@@ -153,10 +154,12 @@ class BudgetEditor
             $returnTo = $base->amountAt($period->next());
         }
 
-        // Cómo queda el periodo en curso, si el cambio le afecta: con el límite
-        // nuevo y, para compararlo, con el de ahora (si ya contaba).
+        // Cómo queda el periodo en curso, si el cambio le afecta (también «desde»
+        // un periodo cerrado): con el límite nuevo y, para compararlo, con el de
+        // ahora (si ya contaba).
         $currentEffect = null;
-        $touchesCurrent = $scope === BudgetEditType::SCOPE_ALL || ($period !== null && $period->equals($current));
+        $touchesCurrent = $scope === BudgetEditType::SCOPE_ALL
+            || ($period !== null && ($period->equals($current) || ($scope === BudgetEditType::SCOPE_FROM && $period->compare($current) < 0)));
         if ($touchesCurrent && $base->covers($current)) {
             [$spent, $recurring] = $this->evaluator->spentIn($budget, $current);
             $limit = (string) $new->amountAt($current);
@@ -197,17 +200,18 @@ class BudgetEditor
             }
         }
 
-        // Con «todo el historial», qué periodos cerrados cambian de resultado: los
-        // que ya tenían uno y lo siguen teniendo con las fechas nuevas. Los que
-        // entran con ellas los anuncia el resumen de las fechas.
+        // Qué periodos cerrados cambian de resultado, si el cambio llega a alguno
+        // («todo el historial», o «solo» y «desde» un periodo cerrado; desde el
+        // 14/12/2026): los que ya tenían uno y lo siguen teniendo con las fechas
+        // nuevas. Los que entran con ellas los anuncia el resumen de las fechas.
         $flips = [];
-        if ($scope === BudgetEditType::SCOPE_ALL) {
+        if ($scope === BudgetEditType::SCOPE_ALL || ($period !== null && $period->compare($current) < 0)) {
             foreach ($this->evaluator->closedHistory($budget, $today) as ['period' => $closed, 'spent' => $spent]) {
                 if (!$base->covers($closed)) {
                     continue;
                 }
                 $before = BudgetEvaluator::isSuccess($budget, $spent, $old->amountAt($closed) ?? '0');
-                $after = BudgetEvaluator::isSuccess($budget, $spent, $amount);
+                $after = BudgetEvaluator::isSuccess($budget, $spent, $new->amountAt($closed) ?? '0');
                 if ($before !== $after) {
                     $flips[] = ['period' => $closed, 'success' => $after];
                 }

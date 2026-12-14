@@ -6,6 +6,20 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
+## v1.7.0 — Mejoras en presupuestos
+
+### Editar el importe en periodos cerrados
+
+«Solo» y «desde» del modal de edición ofrecen el rango del alta
+(`BudgetEditType::periodChoices()`, desde `earliest()`: 1 de enero del año
+anterior o el inicio del presupuesto), agrupados por año. Los que caen fuera de
+las fechas los sigue desactivando `syncPeriods` y rechazando `validate()`.
+`BudgetEditor::amountPreview()` calcula `flips` con cualquier alcance que llegue
+a un cerrado (antes, solo con «todo el historial») y `current` también con
+«desde» un periodo anterior al en curso. Decisión 46 de la ficha.
+
+---
+
 ## v1.6.0 — Presupuestos
 
 Límites de gasto y metas de ingreso por cuenta. El diseño completo (reglas,

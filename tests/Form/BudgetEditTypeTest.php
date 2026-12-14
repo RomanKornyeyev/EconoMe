@@ -86,9 +86,10 @@ class BudgetEditTypeTest extends TestCase
         $this->assertSame(['Elige a qué periodos se aplica.'], self::errors($form, 'scope'));
     }
 
-    public function testUnPeriodoCerradoNoSeOfrece(): void
+    /** Hasta el 14/12/2026 no se ofrecía ningún periodo cerrado; ahora, los del alta. */
+    public function testAntesDelAnoAnteriorNoSeOfrece(): void
     {
-        $this->assertFalse($this->submit(['amount' => '450', 'scope' => 'from', 'period' => '2026-10-01'])->isValid());
+        $this->assertFalse($this->submit(['amount' => '450', 'scope' => 'from', 'period' => '2024-12-01'])->isValid());
     }
 
     public function testSoloLasFechasSinImporte(): void
@@ -154,8 +155,20 @@ class BudgetEditTypeTest extends TestCase
     {
         $choices = array_values(BudgetEditType::periodChoices($this->budget('2027-01-01'), new \DateTimeImmutable(self::TODAY)));
 
-        $this->assertSame('2026-11-01', $choices[0], 'desde el en curso: se puede adelantar el inicio en el mismo envío');
+        $this->assertSame('2025-01-01', $choices[0], 'desde el 1 de enero del año anterior, como el alta: se puede adelantar el inicio en el mismo envío');
         $this->assertSame('2027-12-01', $choices[array_key_last($choices)], '12 desde el primero editable');
+    }
+
+    public function testElImportePuedeCambiarEnUnPeriodoCerrado(): void
+    {
+        $today = new \DateTimeImmutable(self::TODAY);
+        $choices = array_values(BudgetEditType::periodChoices($this->budget(), $today));
+        $this->assertSame('2025-01-01', $choices[0], 'los cerrados también, desde el 14/12/2026');
+        $this->assertSame('2024-03-01', array_values(BudgetEditType::periodChoices($this->budget('2024-03-01'), $today))[0], 'uno que empezó antes, desde su inicio');
+
+        $this->assertTrue($this->submit(['amount' => '450', 'scope' => 'from', 'period' => '2026-03-01'])->isValid());
+        $this->assertTrue($this->submit(['amount' => '450', 'scope' => 'once', 'period' => '2026-03-01'])->isValid());
+        $this->assertFalse($this->submit(['amount' => '450', 'scope' => 'from', 'period' => '2025-06-01'])->isValid(), 'pero no antes del inicio');
     }
 
     public function testDatosIniciales(): void

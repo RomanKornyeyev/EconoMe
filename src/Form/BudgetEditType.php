@@ -27,9 +27,10 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  * vigente como placeholder (lo pone la plantilla): relleno, el resumen
  * anunciaría cambios antes de tocar nada. Con importe hacen falta el alcance
  * y, salvo con «todo el historial», el periodo, que tiene que caer dentro de
- * las fechas elegidas (validate()). «Solo» y «desde» ofrecen el periodo en curso y los siguientes:
- * lo cerrado no se toca. budget-modal desactiva los que quedan fuera de las
- * fechas al cambiarlas.
+ * las fechas elegidas (validate()). «Solo» y «desde» ofrecen, como el alta,
+ * desde el 1 de enero del año anterior (o el inicio, si es anterior): también
+ * los cerrados, desde el 14/12/2026 (antes, del en curso en adelante).
+ * budget-modal desactiva los que quedan fuera de las fechas al cambiarlas.
  */
 class BudgetEditType extends AbstractType
 {
@@ -37,7 +38,7 @@ class BudgetEditType extends AbstractType
     public const SCOPE_FROM = 'from';
     public const SCOPE_ALL = 'all';
 
-    /** Periodos que se ofrecen para el importe, contando desde el en curso (o el inicial, si aún no ha empezado). */
+    /** Hasta dónde llegan los periodos del importe: este número, contando desde el en curso (o el inicial, si aún no ha empezado). */
     public const PERIOD_CHOICES = 12;
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
@@ -108,6 +109,7 @@ class BudgetEditType extends AbstractType
                 'required' => false,
                 'placeholder' => false,
                 'choices' => self::periodChoices($budget, $today),
+                'group_by' => $year,
             ])
         ;
     }
@@ -204,10 +206,10 @@ class BudgetEditType extends AbstractType
     }
 
     /**
-     * Periodos para «solo» y «desde»: del en curso a PERIOD_CHOICES después del
-     * primero editable. Sin recortar por las fechas guardadas, que se pueden
-     * cambiar en el mismo envío: los de fuera los desactiva budget-modal y los
-     * rechaza validate().
+     * Periodos para «solo» y «desde»: del primero que se puede elegir como
+     * inicio (earliest()) a PERIOD_CHOICES después del primero editable. Sin
+     * recortar por las fechas guardadas, que se pueden cambiar en el mismo
+     * envío: los de fuera los desactiva budget-modal y los rechaza validate().
      *
      * @return array<string, string> etiqueta => clave del periodo ('Y-m-d')
      */
@@ -216,7 +218,7 @@ class BudgetEditType extends AbstractType
         $current = $budget->periodAt($today);
         $last = self::firstEditable($budget, $today)->offset(self::PERIOD_CHOICES - 1);
         $choices = [];
-        for ($period = $current; $period->compare($last) <= 0; $period = $period->next()) {
+        for ($period = self::earliest($budget, $today); $period->compare($last) <= 0; $period = $period->next()) {
             $choices[ucfirst($period->label()) . ($period->equals($current) ? ' (en curso)' : '')] = $period->key();
         }
 
@@ -236,13 +238,7 @@ class BudgetEditType extends AbstractType
         $current = $budget->periodAt($today);
         $first = $budget->firstPeriod();
         $last = $budget->lastPeriod();
-
-        $earliestDay = BudgetType::earliestStart($today);
-        $earliest = BudgetPeriod::containing($frequency, $earliestDay);
-        if ($earliest->start < $earliestDay) {
-            $earliest = $earliest->next(); // una semana es del año en que cae su lunes
-        }
-        $from = $first->compare($earliest) < 0 ? $first : $earliest;
+        $from = self::earliest($budget, $today);
 
         $lastStart = $current->offset(BudgetType::FUTURE_STARTS);
         $lastStart = $first->compare($lastStart) > 0 ? $first : $lastStart;
@@ -253,5 +249,21 @@ class BudgetEditType extends AbstractType
             'start' => BudgetPeriod::overlapping($frequency, $from->start, $lastStart->start),
             'end'   => BudgetPeriod::overlapping($frequency, $from->start, $lastEnd->start),
         ];
+    }
+
+    /**
+     * El primer periodo que se ofrece: el primero del alta (desde el 1 de enero
+     * del año anterior) o, si el presupuesto empezó antes, su inicio.
+     */
+    private static function earliest(Budget $budget, \DateTimeImmutable $today): BudgetPeriod
+    {
+        $earliestDay = BudgetType::earliestStart($today);
+        $earliest = BudgetPeriod::containing($budget->getFrequency(), $earliestDay);
+        if ($earliest->start < $earliestDay) {
+            $earliest = $earliest->next(); // una semana es del año en que cae su lunes
+        }
+        $first = $budget->firstPeriod();
+
+        return $first->compare($earliest) < 0 ? $first : $earliest;
     }
 }

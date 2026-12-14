@@ -1,5 +1,16 @@
 [
     {
+        "version": "v1.7.0",
+        "date": "2026-12-14",
+        "title": "Mejoras en presupuestos",
+        "changes": [
+            {
+                "type": "improvement",
+                "text": "Al editar un presupuesto, el nuevo importe también se puede aplicar a periodos ya cerrados, como al crearlo."
+            }
+        ]
+    },
+    {
         "version": "v1.6.0",
         "date": "2026-12-10",
         "title": "Presupuestos",

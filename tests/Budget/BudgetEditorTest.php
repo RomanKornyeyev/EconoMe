@@ -102,6 +102,26 @@ class BudgetEditorTest extends TestCase
         $this->assertTrue($change['flips'][0]['success']);
     }
 
+    public function testDesdeUnMesCerradoCambiaElPasadoYElEnCurso(): void
+    {
+        $change = $this->preview('700', BudgetEditType::SCOPE_FROM, '2026-11-01')['change'];
+
+        $this->assertSame('550.00', $change['was'], 'sustituye a los 550 € de noviembre');
+        $this->assertSame(['2026-11-01'], array_map(fn ($flip) => $flip['period']->key(), $change['flips']), 'noviembre (696 €) pasa a cumplido');
+        $this->assertSame(['700.00', '600.00'], [$change['current']['limit'], $change['current']['was']], 'diciembre también queda en 700 €');
+        $this->assertSame(['600.00'], array_map(fn ($c) => $c->amount, $change['discarded']), 'se pierde el de diciembre');
+    }
+
+    public function testSoloUnMesCerradoNoTocaElEnCurso(): void
+    {
+        $change = $this->preview('700', BudgetEditType::SCOPE_ONCE, '2026-11-01')['change'];
+
+        $this->assertSame(['2026-11-01'], array_map(fn ($flip) => $flip['period']->key(), $change['flips']));
+        $this->assertNull($change['current'], 'diciembre sigue con sus 600 €');
+
+        $this->assertSame([], $this->preview('700', BudgetEditType::SCOPE_ONCE, '2026-10-01')['change']['flips'], 'octubre (400 €) ya estaba cumplido');
+    }
+
     public function testTodoElHistorialConUnSoloImporteNoSustituyeNadaMas(): void
     {
         $this->budget->applySchedule(new AmountSchedule(self::month('2026-01-01'), null, ['2026-01-01' => '600.00']));
