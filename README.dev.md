@@ -18,6 +18,13 @@ las fechas los sigue desactivando `syncPeriods` y rechazando `validate()`.
 a un cerrado (antes, solo con «todo el historial») y `current` también con
 «desde» un periodo anterior al en curso. Decisión 46 de la ficha.
 
+### El detalle, siempre del año
+
+`BudgetController::show()` evalúa el detalle con `month = 0` (el año de la
+vista) aunque se mire un mes: tira, «Periodos» y «Movimientos» son del año.
+`year` y `month` siguen llegando a la plantilla para que «Volver» desde
+Movimientos regrese al mes que se miraba. Decisión 47 de la ficha.
+
 ---
 
 ## v1.6.0 — Presupuestos

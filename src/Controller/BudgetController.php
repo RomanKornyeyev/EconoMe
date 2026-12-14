@@ -130,8 +130,8 @@ class BudgetController extends AbstractController
 
     /**
      * Detalle de un presupuesto (modal), desde la tabla o desde el panel del
-     * dashboard (?from=dashboard): cómo va ahora, cómo fue en el periodo que se
-     * mira y, en pestañas, sus periodos, su historial de importes y sus
+     * dashboard (?from=dashboard): cómo va ahora, cómo fue en el año del periodo
+     * que se mira y, en pestañas, sus periodos, su historial de importes y sus
      * movimientos. Sin XHR no hay página que pintar: a la tabla, en ese periodo.
      */
     #[Route('/{id}', name: 'show', methods: ['GET'], requirements: ['id' => '\d+'])]
@@ -147,7 +147,11 @@ class BudgetController extends AbstractController
             return $this->redirectToRoute('budget_index', ['account' => $account->getId(), 'year' => $year, 'month' => $month]);
         }
 
-        $panel = $this->evaluator->panel($account, [$budget], $year, $month, $today);
+        // Siempre el año entero, aunque se mire un mes: ese mes ya se ve en la
+        // fila que se ha pulsado y, si es el en curso, en «Ahora» (desde el
+        // 14/12/2026; antes, el periodo de la vista). `month` sigue viajando
+        // para volver al mismo sitio desde Movimientos.
+        $panel = $this->evaluator->panel($account, [$budget], $year, 0, $today);
         $view = $panel->rows[0] ?? null;
 
         // Pestaña «Movimientos»: los de la vigencia dentro de la vista.

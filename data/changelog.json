@@ -7,6 +7,10 @@
             {
                 "type": "improvement",
                 "text": "Al editar un presupuesto, el nuevo importe también se puede aplicar a periodos ya cerrados, como al crearlo."
+            },
+            {
+                "type": "improvement",
+                "text": "El detalle de un presupuesto muestra siempre el año del periodo seleccionado, también al mirar un mes."
             }
         ]
     },

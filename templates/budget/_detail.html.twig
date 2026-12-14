@@ -1,14 +1,14 @@
 {#
-  Partial AJAX: detalle de un presupuesto (modal), desde la tabla de la página.
-  Diseño en claude/presupuestos.md §5.2.
+  Partial AJAX: detalle de un presupuesto (modal), desde la tabla de la página
+  o desde el panel del dashboard. Diseño en claude/presupuestos.md §5.2.
 
   De arriba abajo:
     - Cabecera: el nombre y el importe de ahora («550 € al mes»).
     - Ahora: su periodo de referencia (el en curso; si aún no ha empezado o ya
       terminó, lo dice), con la cifra en grande y, a la vista, el detalle que
       en el panel va en el tooltip.
-    - El periodo que se mira en la tabla («2026», «noviembre 2026»): su barra o
-      su tira. Bajo la tira, el rótulo de cada periodo y las llaves de los
+    - El año del periodo que se mira («2026»), aunque se mire un mes (desde el
+      14/12/2026; el mes ya se ve en la fila pulsada): su barra o su tira. Bajo la tira, el rótulo de cada periodo y las llaves de los
       tramos de importe («500 €» de enero a mayo, «550 €» de junio en
       adelante), en negrita el del periodo en curso.
     - Tres pestañas (las de Bootstrap), de alto fijo para que el modal no
@@ -25,9 +25,9 @@
   Variables (BudgetController::show()):
     - budget, today, current (periodo en curso: estado de cada cambio)
     - now:       BudgetRow del periodo de referencia (BudgetEvaluator::current())
-    - view:      BudgetRow de la vista (como en la tabla); null si no tiene
-                 periodos en ella
-    - viewLabel: «2026», «noviembre 2026»
+    - view:      BudgetRow del año de la vista (aunque se mire un mes; como en
+                 la tabla con «Año»); null si no tiene periodos en él
+    - viewLabel: «2026»
     - year, month: el periodo de la tabla (para volver a ella desde movimientos)
     - changes:   AmountSchedule::changes()
     - movements: los de la vigencia dentro de la vista (BudgetRow::validityInView()),
@@ -84,7 +84,7 @@
         {% endif %}
     </section>
 
-    {# ── El periodo que se mira en la tabla ── #}
+    {# ── El año del periodo que se mira en la tabla ── #}
     <section class="budget-detail__section">
         <div class="d-flex align-items-baseline gap-2 mb-2">
             <h6 class="budget-detail__title">{{ viewLabel }}</h6>
