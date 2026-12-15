@@ -25,6 +25,26 @@ vista) aunque se mire un mes: tira, «Periodos» y «Movimientos» son del año.
 `year` y `month` siguen llegando a la plantilla para que «Volver» desde
 Movimientos regrese al mes que se miraba. Decisión 47 de la ficha.
 
+### Descarga de movimientos en Excel
+
+`transaction_export` (`TransactionController::export()`) devuelve un `.xlsx`
+con los movimientos que da el listado con la misma query, todos, sin paginar.
+Lee los filtros con `listFilters()` (los de `readFilters()` más el mes en curso
+si no viene ninguno) y el orden con `readSort()`, los mismos que `index()`: si
+cada uno llevara su versión, el Excel no cuadraría con la tabla. El dashboard la
+enlaza con las fechas de su periodo y su orden (`exportUrl` en los dos
+controladores).
+
+- La hoja la monta `TransactionExporter` con PhpSpreadsheet
+  (`phpoffice/phpspreadsheet`; en el servidor, `php-zip` y `php-gd`). Columnas:
+  fecha, nombre, descripción, categoría, importe con signo y divisa (sin el
+  tipo: lo dice el signo). Fechas e importes, como valores de Excel; los textos, siempre como texto explícito,
+  para que un nombre que empiece por «=» no se convierta en fórmula.
+- Los movimientos se recorren con `toIterable()` y la categoría en la misma
+  consulta (`addSelect('cat')`).
+- El botón (`transaction/_export_button.html.twig`) va dentro de `normalBar`,
+  así que bulk-select lo oculta al seleccionar. Sin movimientos, desactivado.
+
 ---
 
 ## v1.6.0 — Presupuestos

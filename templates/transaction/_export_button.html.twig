@@ -1,0 +1,23 @@
+{#
+    Botón «Excel» de la cabecera de la tabla de movimientos (Movimientos y
+    dashboard). Va dentro de normalBar: al seleccionar filas, bulk-select oculta
+    esa barra y, con ella, este botón.
+
+    El tooltip lo inicializa js/tooltips.js; solo al pasar el ratón, para que no
+    se quede a la vista tras pulsar (el foco seguiría en el botón).
+
+    Variables:
+    - url:   transaction_export con los filtros y el orden de la vista
+    - count: nº de movimientos; sin ninguno, desactivado
+#}
+{# En pantallas muy estrechas, solo «Excel»: en el dashboard comparte fila con
+   el título y «Ver todos». #}
+{% set label %}<i class="fa-solid fa-download me-1" aria-hidden="true"></i><span class="d-none d-sm-inline">Exportar en </span>Excel{% endset %}
+{% if count > 0 %}
+    <a href="{{ url }}" class="btn btn-sm btn-outline-success text-nowrap" download
+       data-bs-toggle="tooltip" data-bs-trigger="hover" data-bs-title="Se descargará en base a los filtros actuales">
+        {{ label }}
+    </a>
+{% else %}
+    <button type="button" class="btn btn-sm btn-outline-success text-nowrap" disabled>{{ label }}</button>
+{% endif %}

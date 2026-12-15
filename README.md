@@ -26,8 +26,10 @@
 Dependencias del sistema (Linux/Debian):
 
 ```bash
-sudo apt install php-mysql php-mbstring php-xml php-curl php-zip php-intl php-bcmath
+sudo apt install php-mysql php-mbstring php-xml php-curl php-zip php-intl php-bcmath php-gd
 ```
+
+`php-zip` y `php-gd` los pide PhpSpreadsheet (descarga de movimientos en Excel). Con apt se activan solos (dejan su `.ini` en `conf.d`), sin tocar el `php.ini`; en un servidor ya montado, basta con reiniciar Apache o PHP-FPM tras instalarlos. Comprobación: `php -m | grep -E '^(zip|gd)$'`.
 
 ```bash
 sudo apt install mysql-server

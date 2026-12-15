@@ -2,8 +2,12 @@
     {
         "version": "v1.7.0",
         "date": "2026-12-14",
-        "title": "Mejoras en presupuestos",
+        "title": "Exportación a Excel y mejoras en presupuestos",
         "changes": [
+            {
+                "type": "feat",
+                "text": "Nuevo botón «Exportar en Excel» en Movimientos y en el dashboard: descarga los movimientos con los filtros actuales."
+            },
             {
                 "type": "improvement",
                 "text": "Al editar un presupuesto, el nuevo importe también se puede aplicar a periodos ya cerrados, como al crearlo."

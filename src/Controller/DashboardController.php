@@ -150,6 +150,14 @@ class DashboardController extends AbstractController
             'perPageOptions'     => PageSize::OPTIONS,
             'sortField'          => $sortField,
             'sortDir'            => $sortDir,
+            // La descarga del listado, con las fechas del periodo y el orden de la tabla.
+            'exportUrl'          => $this->generateUrl('transaction_export', [
+                'account'   => $account->getId(),
+                'date_from' => $from->format('Y-m-d'),
+                'date_to'   => $to->format('Y-m-d'),
+                'sortBy'    => $sortField,
+                'sortDir'   => $sortDir,
+            ]),
             'expensesByCategory' => $expensesByCategory,
             'yearlyTotals'       => $yearlyTotals,
             'chartMonthFrom'     => $chartMonthFrom,

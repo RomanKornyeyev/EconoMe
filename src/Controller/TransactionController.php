@@ -13,13 +13,18 @@ use App\Service\AccountService;
 use App\Service\CategorySuggester;
 use App\Service\CategoryUsage;
 use App\Service\TransactionDraftFactory;
+use App\Service\TransactionExporter;
 use Doctrine\ORM\EntityManagerInterface;
 use Knp\Component\Pager\PaginatorInterface;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\String\Slugger\AsciiSlugger;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -64,24 +69,8 @@ class TransactionController extends AbstractController
         $this->denyAccessUnlessGranted('ACCOUNT_VIEW', $account);
 
         $categories = $this->categoryRepo->findAllByAccount($account);
-        $filters = $this->readFilters($request, $categories);
-
-        // Entrar sin ningún filtro en la URL (menú, pestañas, tras guardar)
-        // abre el mes en curso. Basta con que venga uno, aunque sea vacío, para
-        // respetarlo: así «Limpiar» (que manda date_from vacío) enseña todo, y
-        // el drill-down de una categoría no se queda recortado a este mes.
-        // Solo en el listado: /count recibe siempre las fechas explícitas.
-        if (!array_intersect(self::FILTER_PARAMS, array_keys($request->query->all()))) {
-            $filters['dateFrom'] = new \DateTime('first day of this month 00:00:00');
-            $filters['dateTo']   = new \DateTime('last day of this month 23:59:59');
-        }
-
-        $allowedSorts = ['date', 'name', 'amount', 'type', 'category'];
-        $sortField = $request->query->getString('sortBy', 'date');
-        $sortDir   = $request->query->getString('sortDir', 'desc');
-        if (!in_array($sortField, $allowedSorts, true)) {
-            $sortField = 'date';
-        }
+        $filters = $this->listFilters($request, $categories);
+        [$sortField, $sortDir] = self::readSort($request);
 
         $perPage = PageSize::fromRequest($request, self::PER_PAGE_DEFAULT);
 
@@ -131,7 +120,51 @@ class TransactionController extends AbstractController
             'sortDir'            => $sortDir,
             'perPage'            => $perPage,
             'perPageOptions'     => PageSize::OPTIONS,
+            // La misma query (filtros y orden), sin la paginación.
+            'exportUrl'          => $this->generateUrl('transaction_export',
+                ['account' => $account->getId()] + array_diff_key($request->query->all(), ['page' => true, 'perPage' => true])),
         ]);
+    }
+
+    /**
+     * Descarga en Excel de los movimientos que da el listado con los filtros y
+     * el orden de la query, todos, sin paginar. La usan el listado y la tabla
+     * del dashboard, que la enlaza con las fechas de su periodo. Basta con
+     * poder ver la cuenta.
+     */
+    #[Route('/export', name: 'export', methods: ['GET'])]
+    public function export(Request $request, TransactionExporter $exporter): Response
+    {
+        $accounts = $this->accountService->getActiveAccountsForUser($this->getUser());
+        if (empty($accounts)) {
+            return $this->redirectToRoute('transaction_index');
+        }
+
+        $account = $this->accountService->resolveCurrentAccount($request, $accounts);
+        $this->denyAccessUnlessGranted('ACCOUNT_VIEW', $account);
+
+        $filters = $this->listFilters($request, $this->categoryRepo->findAllByAccount($account));
+        [$sortField, $sortDir] = self::readSort($request);
+        // La categoría en la misma consulta (no una por fila), recorriendo los
+        // resultados sin cargarlos todos a la vez.
+        $transactions = $this->filtersQuery($account, $filters, $sortField, $sortDir)
+            ->addSelect('cat')
+            ->getQuery()
+            ->toIterable();
+        $spreadsheet = $exporter->spreadsheet($transactions, $account->getCurrency());
+
+        // «movimientos-cuenta-conjunta-2026-12-01-a-2026-12-31.xlsx»
+        $name = 'movimientos-' . strtolower((new AsciiSlugger('es'))->slug($account->getName()));
+        if ($filters['dateFrom'] !== null || $filters['dateTo'] !== null) {
+            $name .= '-' . ($filters['dateFrom']?->format('Y-m-d') ?? 'inicio') . '-a-' . ($filters['dateTo']?->format('Y-m-d') ?? 'hoy');
+        }
+
+        $response = new StreamedResponse(fn () => (new Xlsx($spreadsheet))->save('php://output'));
+        $response->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $name . '.xlsx'));
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 
     /**
@@ -160,6 +193,46 @@ class TransactionController extends AbstractController
         $count = $paginator->paginate($this->filtersQuery($account, $filters), 1, 1)->getTotalItemCount();
 
         return new JsonResponse(['count' => $count]);
+    }
+
+    /**
+     * Filtros del listado y de su descarga: los de la query y, si no viene
+     * ninguno, el mes en curso.
+     *
+     * Entrar sin ningún filtro en la URL (menú, pestañas, tras guardar) abre el
+     * mes en curso. Basta con que venga uno, aunque sea vacío, para respetarlo:
+     * así «Limpiar» (que manda date_from vacío) enseña todo, y el drill-down de
+     * una categoría no se queda recortado a este mes. /count no lo usa: recibe
+     * siempre las fechas explícitas.
+     *
+     * @param Category[] $categories
+     *
+     * @return Filters
+     */
+    private function listFilters(Request $request, array $categories): array
+    {
+        $filters = $this->readFilters($request, $categories);
+        if (!array_intersect(self::FILTER_PARAMS, array_keys($request->query->all()))) {
+            $filters['dateFrom'] = new \DateTime('first day of this month 00:00:00');
+            $filters['dateTo']   = new \DateTime('last day of this month 23:59:59');
+        }
+
+        return $filters;
+    }
+
+    /**
+     * Orden de la query (sortBy, sortDir), con la fecha si no es uno conocido.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function readSort(Request $request): array
+    {
+        $sortField = $request->query->getString('sortBy', 'date');
+        if (!in_array($sortField, ['date', 'name', 'amount', 'type', 'category'], true)) {
+            $sortField = 'date';
+        }
+
+        return [$sortField, $request->query->getString('sortDir', 'desc')];
     }
 
     /**

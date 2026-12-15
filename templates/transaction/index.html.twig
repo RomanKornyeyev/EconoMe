@@ -187,7 +187,7 @@
                 {{ pagination.getTotalItemCount() }}
                 {{ pagination.getTotalItemCount() == 1 ? 'movimiento' : 'movimientos' }}
             </span>
-            <button class="btn btn-sm" style="visibility:hidden" aria-hidden="true" tabindex="-1">&nbsp;</button>
+            {% include 'transaction/_export_button.html.twig' with {url: exportUrl, count: pagination.getTotalItemCount()} only %}
         </div>
         {# Estado bulk #}
         {% include 'transaction/_table_bulk_bar.html.twig' %}
