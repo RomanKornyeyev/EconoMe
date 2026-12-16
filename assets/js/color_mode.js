@@ -19,12 +19,18 @@
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   }
 
+  // Color de la barra de estado del movil (PWA): el fondo de la pagina en cada
+  // tema (--bs-body-bg de Bootstrap). La <meta> va antes que este script en el
+  // <head>, asi que ya existe al ejecutarse.
+  const themeColors = { light: '#ffffff', dark: '#212529' }
+
   const setTheme = theme => {
-    if (theme === 'auto') {
-      document.documentElement.setAttribute('data-bs-theme', (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
-    } else {
-      document.documentElement.setAttribute('data-bs-theme', theme)
-    }
+    const applied = theme === 'auto'
+      ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : theme
+    document.documentElement.setAttribute('data-bs-theme', applied)
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', themeColors[applied] ?? themeColors.light)
   }
 
   setTheme(getPreferredTheme())

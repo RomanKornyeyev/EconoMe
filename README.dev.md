@@ -6,6 +6,101 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
+## v1.8.0 — EconoMe en el móvil
+
+### Foto de perfil: fuera SVG
+
+`Image` sin `mimeTypes` acepta cualquier `image/*`, y con nuestra versión de
+Symfony eso incluye SVG. Un SVG puede llevar `<script>`: en un `<img>` no se
+ejecuta, pero abierto directamente (`/media/users/profile_photo/…svg`) corre en
+nuestro dominio con la sesión de quien lo abra. Y la foto la ven los amigos.
+
+- `ProfilePhotoManager::EXTENSIONS` es la lista única (JPG, PNG, WebP, GIF →
+  extensión). `ProfileType` la usa para `mimeTypes` y para el `accept` del input.
+- `storeForUser()` saca la extensión del tipo real del contenido y lanza
+  `InvalidArgumentException` si no está en la lista. Antes, si no reconocía el
+  tipo, usaba la extensión del nombre que manda el navegador: un `foto.html`
+  habría acabado servido como HTML desde `public/`. El formulario ya lo para;
+  esto es por si algún día llega una foto por otro camino.
+- Tests: `tests/Service/ProfilePhotoManagerTest.php` (servicio y formulario, con
+  ficheros reales: SVG con script, SVG llamado `.png`, HTML llamado `.jpg`).
+
+**Al desplegar**, comprobar que no hay ninguno subido de antes:
+`find /var/www/EconoMe/public/media/users -type f ! -iname '*.jpg' ! -iname '*.jpeg' ! -iname '*.png' ! -iname '*.webp' ! -iname '*.gif'`.
+
+### PWA: instalable en el móvil
+
+Hecha a mano, sin bundle (`spomky-labs/pwa-bundle` trae Workbox y configuración
+para cosas que no usamos: push, sincronización en segundo plano, modo offline
+real). Si algún día hacen falta, ahí sí compensa.
+
+Ficheros, todos con URL fija (sin `asset()` ni hash, porque el manifest y el
+service worker la necesitan estable):
+
+- `public/manifest.webmanifest`: nombre, iconos, `display: standalone`.
+- `public/icons/`: `icon-192`/`icon-512` (esquinas redondeadas, fondo
+  transparente), `icon-maskable-512` (la «E» dentro de la zona segura, para que
+  Android la recorte a su forma) y `apple-touch-icon` (180 px, cuadrado entero:
+  iOS redondea solo y no admite transparencia). Más `public/favicon.ico`, que no
+  había. **Son provisionales**: si llega un logo, se reemplazan con los mismos
+  nombres y tamaños.
+- `public/sw.js`: el service worker, con alcance `/`.
+- `public/offline.html`: lo que enseña sin conexión. Autocontenida (CSS
+  dentro, sin CDN): solo puede usar lo que el service worker tiene en caché.
+- `assets/js/pwa.js`: registra el service worker al cargar la página.
+- `base.html.twig`: `<link rel="manifest">`, iconos, `theme-color` y las
+  `<meta>` de Apple (`apple-mobile-web-app-*`; la de `capable` va doble, con
+  `mobile-web-app-capable`, porque Chrome avisa si solo está la de Apple).
+
+**El service worker no cachea páginas ni `/assets/`.** Las páginas son datos
+personales con sesión: cachearlas daría saldos viejos y dejaría datos en el
+móvil tras cerrar sesión. `/assets/` ya lo cachea el navegador un año (v1.5.8),
+y guardarlo también en el service worker solo haría crecer una caché con los
+hashes de cada despliegue. Así que solo intercepta navegaciones: red siempre y,
+si falla, `offline.html`. Con *navigation preload*, la petición de la página
+sale sin esperar a que arranque el service worker, así que no añade latencia.
+`fetch` de Stimulus y estáticos ni pasan por él. **Tampoco las navegaciones
+POST** (formularios que recargan la página): si la red se corta a medias, el
+servidor puede haber guardado ya el envío, y `offline.html`, que recarga al
+volver la red, lo reenviaría. De paso, el service worker nunca ve el cuerpo de
+un POST (contraseñas incluidas).
+
+**Para quitarlo** (si un día da problemas en producción): no basta con borrar
+`sw.js`, porque los móviles que ya lo tienen siguen usándolo. Hay que publicar
+en su lugar uno que se desregistre:
+
+```js
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil((async () => {
+    await Promise.all((await caches.keys()).map((key) => caches.delete(key)));
+    await self.registration.unregister();
+})()));
+```
+
+y quitar el registro de `pwa.js`. El navegador comprueba `sw.js` en cada
+navegación, sin pasar por su caché HTTP, así que el cambio llega en la siguiente
+visita.
+
+Al tocar `sw.js` u `offline.html`, **subir `VERSION`** en `sw.js`: el navegador
+instala el nuevo, `activate` borra la caché anterior y `skipWaiting` +
+`clients.claim` hacen que mande ya, sin esperar a cerrar todas las pestañas.
+
+`color_mode.js` reescribe `<meta name="theme-color">` con el fondo del tema
+activo (`#ffffff` / `#212529`), para que la barra de estado del móvil cuadre con
+la página. La `<meta>` tiene que ir antes que `color_mode.js` en el `<head>`.
+
+En iOS no hay aviso de «Instalar»: se instala con Compartir → «Añadir a pantalla
+de inicio». `apple-mobile-web-app-status-bar-style: default` y sin
+`viewport-fit=cover`: iOS deja la página dentro de la zona segura (notch y barra
+de inicio) y no hace falta `env(safe-area-inset-*)` en el CSS.
+
+Requiere HTTPS (`localhost` y `127.0.0.1` cuentan como seguros). Para probar en
+el móvil durante el desarrollo, hace falta un túnel HTTPS o el servidor
+desplegado. En Chrome de escritorio: DevTools → Application → Manifest y
+Service workers; marcar «Offline» en Network y recargar enseña `offline.html`.
+
+---
+
 ## v1.7.0 — Mejoras en presupuestos
 
 ### Editar el importe en periodos cerrados

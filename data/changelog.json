@@ -1,7 +1,22 @@
 [
     {
+        "version": "v1.8.0",
+        "date": "2026-12-16",
+        "title": "EconoMe en el móvil",
+        "changes": [
+            {
+                "type": "feat",
+                "text": "PWA: EconoMe se puede instalar en el móvil como una app, con su icono y a pantalla completa: en Android, desde el menú del navegador («Instalar app»); en iPhone, con Compartir → «Añadir a pantalla de inicio». Si no hay conexión, lo avisa en vez de mostrar el error del navegador."
+            },
+            {
+                "type": "fix",
+                "text": "La foto de perfil solo admite JPG, PNG, WebP o GIF."
+            }
+        ]
+    },
+    {
         "version": "v1.7.0",
-        "date": "2026-12-14",
+        "date": "2026-12-15",
         "title": "Exportación a Excel y mejoras en presupuestos",
         "changes": [
             {

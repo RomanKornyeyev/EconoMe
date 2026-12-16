@@ -3,6 +3,7 @@
 namespace App\Form;
 
 use App\Entity\User;
+use App\Service\ProfilePhotoManager;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -58,10 +59,15 @@ class ProfileType extends AbstractType
                 'mapped' => false,
                 'required' => false,
                 'attr' => [
-                    'accept' => 'image/*',
+                    'accept' => implode(',', array_keys(ProfilePhotoManager::EXTENSIONS)),
                 ],
                 'constraints' => [
-                    new Image(maxSize: '5M'),
+                    // Sin mimeTypes, Image acepta cualquier image/*, SVG incluido.
+                    new Image(
+                        maxSize: '5M',
+                        mimeTypes: array_keys(ProfilePhotoManager::EXTENSIONS),
+                        mimeTypesMessage: 'La foto tiene que ser JPG, PNG, WebP o GIF.',
+                    ),
                 ],
             ])
             ->add('removeProfilePhoto', HiddenType::class, [

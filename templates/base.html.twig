@@ -5,6 +5,21 @@
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<meta name="author" content="Román Kornyeyev">
+
+		{#
+			PWA (ver README.dev.md, v1.8.0). Ficheros fijos en public/, sin
+			asset(): el manifest y los iconos necesitan una URL que no cambie.
+			theme-color lo reescribe color_mode.js segun el tema activo.
+		#}
+		<link rel="manifest" href="/manifest.webmanifest">
+		<meta name="theme-color" content="#ffffff">
+		<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+		<meta name="mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-title" content="{{ app_name }}">
+		<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
 		{# ADDITIONAL META #}
 		{% block meta %}{% endblock %}
 
@@ -51,6 +66,7 @@
 		<script defer src="{{ asset('js/flashes_animation.js') }}"></script>
 		<script defer src="{{ asset('js/tooltips.js') }}"></script>
 		<script defer src="{{ asset('js/popovers.js') }}"></script>
+		<script defer src="{{ asset('js/pwa.js') }}"></script>
 
 		{# Esto carga assets/app.js + Stimulus #}
 		{{ importmap('app') }}

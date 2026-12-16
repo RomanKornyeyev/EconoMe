@@ -7,6 +7,19 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 class ProfilePhotoManager
 {
+    /**
+     * Tipos de foto admitidos y la extensión con la que se guardan. Fuera SVG:
+     * es una imagen que puede llevar JavaScript, y abierta directamente desde
+     * /media/ lo ejecutaría con la sesión de quien la mire. ProfileType valida
+     * contra esta misma lista. Ver README.dev.md, v1.8.0.
+     */
+    public const EXTENSIONS = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp',
+        'image/gif'  => 'gif',
+    ];
+
     public function __construct(
         private readonly string $userProfilePhotoDir,
         private readonly Filesystem $filesystem = new Filesystem(),
@@ -24,12 +37,13 @@ class ProfilePhotoManager
             $this->filesystem->mkdir($targetDir, 0775);
         }
 
-        // Extensión segura (desde mime). Si no se puede, usa la original como fallback.
-        $ext = $file->guessExtension();
-        if (!$ext) {
-            $ext = $file->getClientOriginalExtension() ?: 'bin';
+        // Extensión según el contenido real del fichero, nunca la que manda el
+        // navegador: un «foto.html» se serviría como HTML desde public/.
+        // ProfileType ya lo valida; esto es por si algún día llega por otro sitio.
+        $ext = self::EXTENSIONS[$file->getMimeType()] ?? null;
+        if ($ext === null) {
+            throw new \InvalidArgumentException(sprintf('Tipo de foto no admitido: %s.', $file->getMimeType() ?? 'desconocido'));
         }
-        $ext = strtolower($ext);
 
         // Nombre no predecible, sin PII, y friendly con caché (cambia cada vez).
         $hash = bin2hex(random_bytes(16));
