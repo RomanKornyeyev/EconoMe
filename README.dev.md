@@ -6,6 +6,72 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
+## v1.9.0 — Cabeceras renovadas
+
+### Cabecera con ola
+
+Fondo animado para las cabeceras de página: un haz de líneas que ondula, dibujado
+en un `<canvas>` sin dependencias. Nació como maqueta suelta
+(`claude/maqueta-olas.html`, fuera de git), con un panel para afinar los valores.
+
+Piezas:
+
+- `templates/components/_wave_header.html.twig`: el parcial. `title`, `subtitle`
+  y `seed` opcionales, y bloques `heading` (para un `<h1>` propio, como el de
+  Recurrentes) y `actions` (lo de la derecha). Sin acciones basta un `include`;
+  con ellas, `embed`. Dentro del bloque hay que volver a importar las macros:
+  las importadas fuera no llegan.
+- `assets/js/wave_backdrop.js`: el dibujo (clase `WaveBackdrop` y
+  `WAVE_DEFAULTS`). No depende de Stimulus.
+- `assets/controllers/wave_header_controller.js`: solo crea y destruye la ola.
+  Es lazy. Cada ajuste es un value con el valor por defecto de `WAVE_DEFAULTS`;
+  si un value cambia en caliente, la ola se repinta: esa es la puerta para el
+  futuro panel de ajustes.
+- `general.css`, sección «Cabecera con ola»: fondo y variables `--wave-*` por
+  tema.
+
+Cómo funciona:
+
+- **Forma:** cada línea es una suma de senos con un desfase que depende de su
+  posición en el haz. Cuando la envolvente pasa por cero, el haz se cierra y las
+  líneas se cruzan: es el «pliegue». Los parámetros salen de un PRNG con semilla
+  (mulberry32), así que la misma semilla da siempre la misma ola. Cada página
+  pasa la suya; Movimientos y Recurrentes comparten `movimientos`, y la ficha de
+  cuenta y `account/empty` comparten `cuenta`, para que la ola no cambie al
+  pasar de una a otra.
+- **Tema:** los colores se leen de `--wave-c1/2/3`, `--wave-alpha` y
+  `--wave-width` del anfitrión. Un `MutationObserver` sobre `data-bs-theme` de
+  `<html>` los relee al cambiar de tema. Para cambiar la paleta basta con tocar
+  el CSS.
+- **Legibilidad:** el degradado del trazo es transparente a la izquierda y llega
+  al color completo hacia el 32 % del ancho (el 55 % por debajo de 600 px), que
+  es donde va el texto.
+- **Coste:** solo anima si se ve (`IntersectionObserver`), con la pestaña
+  visible y sin `prefers-reduced-motion`; si no, se dibuja una vez, quieta. Por
+  debajo de 1100 px pinta menos líneas (hasta la mitad) y el canvas no pasa de
+  DPR 2.
+- **Recorte:** las esquinas redondeadas las recorta `.wave-header__backdrop`
+  (`overflow: hidden`), no la cabecera. Así un desplegable que se meta en
+  `actions` no queda cortado.
+
+### Las cabeceras de página
+
+Dashboard, Movimientos, Recurrentes, Presupuestos, Categorías y Cuenta llevan
+título, subtítulo y «Tour guiado» en la ola. La fila de controles (cuenta,
+periodo, «Nuevo…») queda debajo, sin cambios visibles. Dos detalles en esas
+filas:
+
+- Sin el título, la cuenta va primero en el HTML y sobran los `order-*`: el
+  orden del tabulador coincide con el visual.
+- El contenedor del botón «Nuevo…» lleva el `d-none` (antes lo llevaba solo el
+  botón). Vacío en móvil, dejaba un hueco que, con el `gap`, separaba de más la
+  fila.
+
+`tour.help_button()` es ahora solo el botón de texto «Tour guiado», con estilo
+de `.wave-header__action`: en reposo, texto secundario y sin caja; caja de botón
+al pasar por encima. El botón redondo con «?» desapareció, y con él la regla
+`.dash-header .btn.rounded-circle`.
+
 ## v1.8.0 — EconoMe en el móvil
 
 ### Foto de perfil: fuera SVG

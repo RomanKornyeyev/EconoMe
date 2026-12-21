@@ -117,6 +117,97 @@ html{
 
 
 /* ══════════════════════════════════════════════════════════════════════ */
+/*  Cabecera con ola (components/_wave_header.html.twig)                  */
+/*                                                                        */
+/*  El fondo es CSS; las líneas, un canvas que dibuja wave_backdrop.js    */
+/*  con los colores de las variables --wave-*. Cambiar de tema aquí basta: */
+/*  el dibujo relee las variables al cambiar data-bs-theme.               */
+/* ══════════════════════════════════════════════════════════════════════ */
+.wave-header {
+    /* Líneas: degradado de izquierda (c1) a derecha (c3). Opacidad y grosor
+       base; el canvas los multiplica por sus propios ajustes. */
+    --wave-c1: #06b6d4;
+    --wave-c2: #3b82f6;
+    --wave-c3: #6366f1;
+    --wave-alpha: .45;
+    --wave-width: .8;
+
+    position: relative;
+    /* El backdrop, con z-index: -1, queda detrás del texto pero no detrás de
+       la página. */
+    isolation: isolate;
+    border: 1px solid var(--bs-border-color-translucent);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: var(--bs-box-shadow-sm);
+    background:
+        radial-gradient(circle at 78% 35%, rgba(59, 130, 246, .12) 0%, rgba(59, 130, 246, 0) 55%),
+        linear-gradient(160deg, #f5f8fd, #e9effb);
+}
+[data-bs-theme="dark"] .wave-header {
+    --wave-c1: #2dd4bf;
+    --wave-alpha: .6;
+    --wave-width: 1;
+    background:
+        radial-gradient(circle at 78% 35%, rgba(42, 109, 255, .25) 0%, rgba(42, 109, 255, 0) 55%),
+        linear-gradient(160deg, #0b111e, #111c38);
+}
+
+/* El recorte a las esquinas va en esta capa y no en la cabecera: así un
+   desplegable entre las acciones no quedaría cortado. */
+.wave-header__backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+.wave-header__canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.wave-header__body {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1rem 1.25rem 1.25rem;
+}
+.wave-header__text     { min-width: 0; }
+.wave-header__title    { margin: 0; font-size: clamp(1.625rem, 1.25rem + 1.2vw, 2.25rem); font-weight: 500; line-height: 1.2; }
+.wave-header__subtitle { margin: .25rem 0 0; color: var(--bs-secondary-color); }
+/* Las acciones suben un poco para alinearse con la parte alta del título. */
+.wave-header__actions  { flex-shrink: 0; margin-top: -.25rem; }
+.wave-header__actions:empty { display: none; }
+/* Botón de texto de las acciones («Tour guiado»): en reposo, pequeño y en el
+   color secundario del subtítulo, sin caja; al pasar por encima o al pulsarlo
+   aparece la caja de un botón. */
+.wave-header__action {
+    --bs-btn-padding-x: .5rem;
+    --bs-btn-padding-y: .25rem;
+    --bs-btn-font-size: .875rem;
+    --bs-btn-font-weight: 400;
+    --bs-btn-color: var(--bs-secondary-color);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--bs-emphasis-color);
+    --bs-btn-hover-bg: rgba(var(--bs-emphasis-color-rgb), .08);
+    --bs-btn-hover-border-color: var(--bs-border-color-translucent);
+    --bs-btn-active-color: var(--bs-emphasis-color);
+    --bs-btn-active-bg: rgba(var(--bs-emphasis-color-rgb), .14);
+    --bs-btn-active-border-color: var(--bs-border-color-translucent);
+}
+
+@media (min-width: 992px) {
+    .wave-header__body { padding: 1.75rem 1.5rem 1.75rem 1.75rem; }
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════ */
 /*  Dashboard en móvil                                                    */
 /*                                                                        */
 /*  El corte es lg, el mismo en toda la vista: por debajo manda la lectura */
@@ -229,8 +320,6 @@ html{
 @media (max-width: 991.98px) {
     /* Objetivos táctiles: cuenta, período y flechas se tocan con el pulgar. */
     .dash-header .btn { min-height: 44px; }
-    /* El botón de ayuda es redondo: sin ancho mínimo se quedaría ovalado. */
-    .dash-header .btn.rounded-circle { min-width: 44px; }
     /* Sin las flechas, el período mediría solo lo que su texto y la cuenta se
        llevaría casi toda la fila: un ancho en proporción equilibra los dos
        botones. Es mínimo y no fijo porque con el nombre completo del mes
@@ -551,8 +640,8 @@ input.flatpickr-input.form-control[readonly] {
 /* ══════════════════════════════════════════════════════════════════════ */
 
 /* ---- Cabecera ---- */
-/* En móvil la cuenta baja a su propia fila, a todo el ancho; en escritorio
-   vuelve a ir a continuación del título, a su tamaño. */
+/* En móvil la cuenta ocupa toda su fila; en escritorio vuelve a su tamaño y
+   deja sitio a «Nuevo movimiento» al otro extremo. */
 .tx-header__account { width: 100%; min-width: 0; }
 
 @media (min-width: 768px) {

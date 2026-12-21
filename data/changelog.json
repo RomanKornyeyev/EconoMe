@@ -1,5 +1,20 @@
 [
     {
+        "version": "v1.9.0",
+        "date": "2026-12-22",
+        "title": "Cabeceras renovadas",
+        "changes": [
+            {
+                "type": "feat",
+                "text": "Nuevas cabeceras con una ola animada de fondo en el dashboard, Movimientos, Presupuestos, Categorías y Cuenta. Se adaptan al tema claro u oscuro y al móvil, y se quedan quietas si tienes activado «reducir movimiento»."
+            },
+            {
+                "type": "improvement",
+                "text": "El tutorial de cada página se abre ahora desde «Tour guiado», arriba a la derecha de la cabecera."
+            }
+        ]
+    },
+    {
         "version": "v1.8.0",
         "date": "2026-12-16",
         "title": "EconoMe en el móvil",

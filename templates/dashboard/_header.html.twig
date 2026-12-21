@@ -1,46 +1,35 @@
 {#
-    Cabecera del dashboard: cuenta, período y acciones.
+    Cabecera del dashboard, en dos piezas:
 
-    Una sola cabecera para los dos tamaños, no dos plantillas: lo único que
-    cambia entre móvil y escritorio es cómo se reparte en filas, y eso lo
-    resuelven el orden flex y .dash-header (general.css).
+    1. La cabecera con ola (components/_wave_header.html.twig): título,
+       subtítulo y el «Tour guiado».
+    2. Debajo, la fila de controles: cuenta, período y «Nuevo movimiento».
 
-    En móvil va en dos filas: título y ayuda en la primera, cuenta y período en
-    la segunda. En escritorio, todo en una. El botón de «Nuevo movimiento» no se
-    pinta aquí en móvil: lo sustituye el FAB.
+    La fila es la misma en los dos tamaños, no dos plantillas: lo único que
+    cambia entre móvil y escritorio es cómo se reparte, y eso lo resuelve
+    .dash-header (general.css). En escritorio, cuenta y período a
+    la izquierda y el botón al otro extremo. En móvil, cuenta y período a todo
+    el ancho; el botón no se pinta: lo sustituye el FAB.
 
     Espera en contexto: accounts, currentAccount, canEdit, year, month,
     availableYears, availableMonths.
 #}
-{% import 'partials/macros/_tour.html.twig' as tour %}
+{% embed 'components/_wave_header.html.twig' with {
+    title: 'Dashboard',
+    subtitle: 'Vista general de tu actividad.',
+    seed: 'dashboard',
+} only %}
+    {% block actions %}
+        {% import 'partials/macros/_tour.html.twig' as tour %}
+        {{ tour.help_button() }}
+    {% endblock %}
+{% endembed %}
 
 <div class="dash-header d-flex flex-wrap align-items-center gap-2 mb-3">
-    <h1 class="h2 mb-0 me-1">Dashboard</h1>
-
-    {# Acciones. En móvil cierran la primera fila, a la derecha del título; en
-       escritorio se van al extremo opuesto de la única fila que hay. #}
-    <div class="order-1 order-lg-4 ms-auto d-flex align-items-center gap-2">
-        {# En móvil este botón lo sustituye el FAB de dashboard/index. #}
-        {% if canEdit %}
-        <button class="btn btn-primary btn-sm d-none d-lg-inline-flex align-items-center"
-                data-bs-toggle="modal" data-bs-target="#transactionModal"
-                aria-keyshortcuts="N"
-                data-tour-step="6"
-                data-tour-title="Añade movimientos"
-                data-tour-text="Registra un gasto o un ingreso sin salir del dashboard.">
-            <i class="fa-solid fa-plus me-1"></i>Nuevo movimiento
-            {# El atajo global lo escucha tx-quick-add; aquí solo se anuncia. #}
-            <kbd class="btn-kbd ms-1" aria-hidden="true">N</kbd>
-        </button>
-        {% endif %}
-        {{ tour.help_button() }}
-    </div>
-
-    {# Cuenta y período comparten fila: en móvil la suya propia (de ahí el
-       ancho completo de .dash-header__controls), en escritorio la de todos,
-       donde quedan igual que antes, a continuación del título. Son un solo
-       paso del tour: los dos deciden qué datos se ven. #}
-    <div class="dash-header__controls order-2 d-flex align-items-center gap-2"
+    {# Cuenta y período comparten fila: en móvil a todo el ancho (de ahí el
+       ancho completo de .dash-header__controls), en escritorio a la izquierda
+       de la fila. Son un solo paso del tour: los dos deciden qué datos se ven. #}
+    <div class="dash-header__controls d-flex align-items-center gap-2"
          data-tour-step="1"
          data-tour-title="Cuenta y período"
          data-tour-text="Todo lo que ves en el dashboard pertenece a la cuenta y al período seleccionados.">
@@ -64,4 +53,22 @@
             availableMonths: availableMonths,
         } only %}
     </div>
+
+    {# Solo escritorio: en móvil lo sustituye el FAB de dashboard/index. Sin
+       d-none en el contenedor, en móvil quedaría un hueco vacío que, con el
+       gap, separaría de más la fila de los controles. #}
+    {% if canEdit %}
+    <div class="ms-auto d-none d-lg-flex align-items-center gap-2">
+        <button class="btn btn-primary btn-sm d-inline-flex align-items-center"
+                data-bs-toggle="modal" data-bs-target="#transactionModal"
+                aria-keyshortcuts="N"
+                data-tour-step="6"
+                data-tour-title="Añade movimientos"
+                data-tour-text="Registra un gasto o un ingreso sin salir del dashboard.">
+            <i class="fa-solid fa-plus me-1"></i>Nuevo movimiento
+            {# El atajo global lo escucha tx-quick-add; aquí solo se anuncia. #}
+            <kbd class="btn-kbd ms-1" aria-hidden="true">N</kbd>
+        </button>
+    </div>
+    {% endif %}
 </div>

@@ -22,12 +22,16 @@
     data-tour-csrf-value="{{ csrf_token('tour') }}"
 {%- endmacro %}
 
-{% macro help_button() %}
+{#
+    Botón de texto «Tour guiado» que relanza el tour. Va en las acciones de la
+    cabecera con ola (components/_wave_header.html.twig), que le da el estilo
+    (.wave-header__action, general.css). Tiene que quedar dentro del elemento
+    con attrs(): es ahí donde vive el controlador del tour.
+#}
+{% macro help_button(label = 'Tour guiado') %}
     <button type="button"
-            class="btn btn-sm btn-outline-secondary border-0 rounded-circle"
-            data-action="click->tour#restart"
-            title="Ver tutorial"
-            aria-label="Ver tutorial">
-        <i class="fa-solid fa-circle-question"></i>
+            class="btn wave-header__action text-nowrap"
+            data-action="click->tour#restart">
+        <i class="fa-solid fa-circle-play me-1"></i>{{ label }}
     </button>
 {% endmacro %}

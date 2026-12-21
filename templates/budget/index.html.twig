@@ -34,26 +34,23 @@
 {# pb-5 por debajo de lg: el FAB flota sobre el final de la página. #}
 <div class="pb-5 pb-lg-0" data-controller="budget-modal">
 
-{# Cabecera: la del dashboard (.dash-header, general.css), con cuenta y periodo
-   en la misma fila; en móvil, bajo el título. #}
-<div class="dash-header d-flex flex-wrap align-items-center gap-2 mb-2">
-    <h1 class="h2 mb-0 me-1">Presupuestos</h1>
-
-    {# Por debajo de lg este botón lo sustituye el FAB. #}
-    <div class="order-1 order-lg-4 ms-auto d-flex align-items-center gap-2">
-        {% if canEdit %}
-            <button type="button" class="btn btn-primary btn-sm d-none d-lg-inline-flex align-items-center"
-                    data-action="budget-modal#open" data-budget-modal-url-param="{{ newUrl }}"
-                    data-tour-step="2"
-                    data-tour-title="Crea presupuestos"
-                    data-tour-text="{{ newTourText }}">
-                <i class="fa-solid fa-plus me-1"></i>Nuevo presupuesto
-            </button>
-        {% endif %}
+{# Cabecera con ola: título, subtítulo y «Tour guiado». #}
+{% embed 'components/_wave_header.html.twig' with {
+    title: 'Presupuestos',
+    subtitle: 'Límites de gasto y metas de ingreso de esta cuenta.',
+    seed: 'presupuestos',
+} only %}
+    {% block actions %}
+        {% import 'partials/macros/_tour.html.twig' as tour %}
         {{ tour.help_button() }}
-    </div>
+    {% endblock %}
+{% endembed %}
 
-    <div class="dash-header__controls order-2 d-flex align-items-center gap-2"
+{# Debajo, la fila del dashboard (.dash-header, general.css): cuenta y periodo
+   y, al otro extremo, «Nuevo presupuesto». En móvil, cuenta y periodo a todo
+   el ancho y el botón no se pinta: lo sustituye el FAB. #}
+<div class="dash-header d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="dash-header__controls d-flex align-items-center gap-2"
          data-tour-step="1"
          data-tour-title="Cuenta y período"
          data-tour-text="Los presupuestos son de la cuenta seleccionada y los ven todos sus miembros. El período decide qué tramo de cada uno ves.">
@@ -79,11 +76,26 @@
             yearsId: 'budgetPeriodYears',
         } only %}
     </div>
+
+    {# d-none en el contenedor y no solo en el botón: vacío, en móvil dejaría
+       un hueco que, con el gap, separaría de más la fila. #}
+    {% if canEdit %}
+    <div class="ms-auto d-none d-lg-flex align-items-center gap-2">
+        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center"
+                data-action="budget-modal#open" data-budget-modal-url-param="{{ newUrl }}"
+                data-tour-step="2"
+                data-tour-title="Crea presupuestos"
+                data-tour-text="{{ newTourText }}">
+            <i class="fa-solid fa-plus me-1"></i>Nuevo presupuesto
+        </button>
+    </div>
+    {% endif %}
 </div>
 
-<p class="small text-body-secondary mb-3">
-    Límites de gasto y metas de ingreso de esta cuenta. Los ven todos sus miembros; solo quien puede editar la cuenta puede cambiarlos.
-</p>
+{# La primera frase de esta nota es el subtítulo de la cabecera. #}
+{# <p class="small text-body-secondary mb-3">
+    Los ven todos los miembros de la cuenta; solo quien puede editarla puede cambiarlos.
+</p> #}
 
 {% if not hasBudgets %}
     <div class="text-center py-5">

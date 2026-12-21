@@ -23,31 +23,27 @@
    hay vista de página completa: el formulario solo vive en el modal. #}
 <div data-controller="category-modal">
 
-{# Cabecera. En escritorio, una fila: título, cuenta y, al otro extremo, las
-   acciones. En móvil, dos: título y ayuda; debajo, la cuenta a todo el ancho.
-   Mismo reparto que en movimientos (order-* y .tx-header__account). #}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <h1 class="mb-0 h2 me-1">Categorías</h1>
-
-    <div class="order-1 order-md-2 ms-auto d-flex align-items-center gap-2">
-        {# En móvil este botón lo sustituye el FAB del final de la página. #}
-        {% if canEdit %}
-            <button type="button" class="btn btn-primary btn-sm d-none d-md-inline-flex align-items-center"
-                    data-action="category-modal#form"
-                    data-category-modal-url-param="{{ createUrl }}"
-                    {% if not isTemplateView %}
-                    data-tour-step="2"
-                    data-tour-title="Crea categorías"
-                    data-tour-text="{{ createTourText }}"
-                    {% endif %}>
-                <i class="fa-solid fa-plus me-1"></i>{{ isTemplateView ? 'Nueva categoría (plantilla)' : 'Nueva categoría' }}
-            </button>
-        {% endif %}
+{# Cabecera con ola: título, subtítulo y «Tour guiado». Misma semilla en
+   cuenta y plantilla: la ola no cambia al pasar de una a otra. #}
+{% embed 'components/_wave_header.html.twig' with {
+    title: 'Categorías',
+    subtitle: isTemplateView
+        ? 'Tu juego personal de categorías, para aplicarlo al crear cuentas.'
+        : 'Las categorías con las que clasificas tus movimientos.',
+    seed: 'categorias',
+} only %}
+    {% block actions %}
+        {% import 'partials/macros/_tour.html.twig' as tour %}
         {{ tour.help_button() }}
-    </div>
+    {% endblock %}
+{% endembed %}
 
+{# Debajo, la cuenta y, al otro extremo, «Nueva categoría». Mismo reparto que
+   en movimientos: en móvil, la cuenta a todo el ancho (.tx-header__account) y
+   el botón no se pinta: lo sustituye el FAB del final de la página. #}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     {# Sin prefijo en la plantilla: «Cuenta Mi plantilla» no tendría sentido. #}
-    <div class="tx-header__account order-2 order-md-1">
+    <div class="tx-header__account">
         {% include 'partials/_account_selector.html.twig' with {
             accounts: accounts,
             current: isTemplateView ? null : currentAccount,
@@ -62,6 +58,23 @@
             tourText: 'Cada cuenta tiene sus propias categorías. Además, dispones de «Mi plantilla»: un juego personal de categorías que puedes aplicar al crear cuentas nuevas.',
         } only %}
     </div>
+
+    {# d-none en el contenedor y no solo en el botón: vacío, en móvil dejaría
+       un hueco que, con el gap, separaría de más la fila. #}
+    {% if canEdit %}
+    <div class="ms-auto d-none d-md-flex align-items-center gap-2">
+        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center"
+                data-action="category-modal#form"
+                data-category-modal-url-param="{{ createUrl }}"
+                {% if not isTemplateView %}
+                data-tour-step="2"
+                data-tour-title="Crea categorías"
+                data-tour-text="{{ createTourText }}"
+                {% endif %}>
+            <i class="fa-solid fa-plus me-1"></i>{{ isTemplateView ? 'Nueva categoría (plantilla)' : 'Nueva categoría' }}
+        </button>
+    </div>
+    {% endif %}
 </div>
 
 {% if isTemplateView %}

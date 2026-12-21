@@ -1,0 +1,47 @@
+{#
+    Cabecera de página con ola animada de fondo: título, subtítulo opcional y,
+    a la derecha, acciones.
+
+    Uso, sin acciones:
+
+        {% include 'components/_wave_header.html.twig' with {
+            title: 'Categorías',
+            subtitle: 'Ordena y agrupa tus movimientos.',
+        } only %}
+
+    Con acciones, como embed (las macros importadas fuera no llegan dentro del
+    bloque: se importan en él):
+
+        {% embed 'components/_wave_header.html.twig' with {title: 'Dashboard', seed: 'dashboard'} only %}
+            {% block actions %}
+                {% import 'partials/macros/_tour.html.twig' as tour %}
+                {{ tour.help_button() }}
+            {% endblock %}
+        {% endembed %}
+
+    Parámetros:
+    - title     (obligatorio) Texto del <h1>. Para marcado propio, sobrescribir
+                el bloque `heading`.
+    - subtitle  (opcional) Una línea bajo el título.
+    - seed      (opcional) Semilla de la ola: la misma semilla, la misma forma.
+                Por defecto, el título, así cada página tiene la suya sin
+                pedirla.
+    - class     (opcional) Clases de la cabecera, para el margen sobre todo.
+                Por defecto, mb-3.
+
+    El dibujo va en wave_header_controller.js + assets/js/wave_backdrop.js; el
+    fondo y los colores por tema, en general.css (.wave-header).
+#}
+<header class="wave-header {{ class|default('mb-3') }}"
+        data-controller="wave-header"
+        data-wave-header-seed-value="{{ seed|default(title) }}">
+    <div class="wave-header__backdrop" data-wave-header-target="backdrop" aria-hidden="true"></div>
+
+    <div class="wave-header__body">
+        <div class="wave-header__text">
+            {% block heading %}<h1 class="wave-header__title">{{ title }}</h1>{% endblock %}
+            {% if subtitle|default %}<p class="wave-header__subtitle">{{ subtitle }}</p>{% endif %}
+        </div>
+        <div class="wave-header__actions">{% block actions %}{% endblock %}</div>
+    </div>
+</header>

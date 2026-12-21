@@ -10,9 +10,13 @@
     Espera en contexto: receivedInvitations.
 #}
 {% block content %}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <h1 class="mb-0 h2 me-1">Cuenta</h1>
-</div>
+{# La misma cabecera que la ficha (account/show), sin «Tour guiado»: sin
+   cuenta no hay tour. #}
+{% include 'components/_wave_header.html.twig' with {
+    title: 'Cuenta',
+    subtitle: 'Tus cuentas: personales, conjuntas o para un viaje.',
+    seed: 'cuenta',
+} only %}
 
 {% if receivedInvitations is not empty %}
     {% include 'account/_pending_invitations.html.twig' with {receivedInvitations: receivedInvitations} only %}

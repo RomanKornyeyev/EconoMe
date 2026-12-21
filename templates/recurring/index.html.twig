@@ -8,23 +8,25 @@
 {# pb-5 en móvil: el FAB flota sobre el final de la página. #}
 <div class="pb-5 pb-md-0">
 
-{# Cabecera con el mismo reparto que la de movimientos: en escritorio una
-   fila; en móvil el título arriba y la cuenta debajo, a todo el ancho. #}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+{# Cabecera con ola, la misma que en Movimientos (misma semilla: al cambiar
+   de pestaña la ola no cambia). Sin «Tour guiado»: esta pestaña no tiene tour. #}
+{% embed 'components/_wave_header.html.twig' with {
+    title: 'Movimientos',
+    subtitle: 'Gastos e ingresos que se registran solos cada periodo.',
+    seed: 'movimientos',
+} only %}
     {# Mismo título visible que en movimientos: la pestaña ya dice dónde
        estás. El lector de pantalla sí necesita oírlo en el propio h1. #}
-    <h1 class="mb-0 h2 me-1">Movimientos<span class="visually-hidden"> recurrentes</span></h1>
+    {% block heading %}
+        <h1 class="wave-header__title">Movimientos<span class="visually-hidden"> recurrentes</span></h1>
+    {% endblock %}
+{% endembed %}
 
-    {# En móvil este botón lo sustituye el FAB del final de la página. #}
-    {% if canEdit %}
-    <div class="order-1 order-md-2 ms-auto d-none d-md-flex align-items-center gap-2">
-        <a href="{{ path('recurring_create', {account: currentAccount.id}) }}" class="btn btn-primary btn-sm">
-            <i class="fa-solid fa-plus me-1"></i>Nuevo recurrente
-        </a>
-    </div>
-    {% endif %}
-
-    <div class="tx-header__account order-2 order-md-1">
+{# Debajo, con el mismo reparto que en movimientos: la cuenta y, al otro
+   extremo, «Nuevo recurrente». En móvil, la cuenta a todo el ancho y el botón
+   no se pinta: lo sustituye el FAB del final de la página. #}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="tx-header__account">
         {% include 'partials/_account_selector.html.twig' with {
             accounts: accounts,
             current: currentAccount,
@@ -32,6 +34,14 @@
             groupClass: 'w-100',
         } only %}
     </div>
+
+    {% if canEdit %}
+    <div class="ms-auto d-none d-md-flex align-items-center gap-2">
+        <a href="{{ path('recurring_create', {account: currentAccount.id}) }}" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-plus me-1"></i>Nuevo recurrente
+        </a>
+    </div>
+    {% endif %}
 </div>
 
 {% include 'transaction/_tabs.html.twig' with {

@@ -24,36 +24,26 @@
 {# pb-5 en móvil: el FAB flota sobre el final de la página. #}
 <div class="pb-5 pb-md-0" {{ tour.attrs('accounts', not isTrashed) }}>
 
-{# Cabecera. Mismo reparto que movimientos y categorías: en escritorio, una
-   fila con título, cuenta y, al otro extremo, las acciones; en móvil, título
-   y ayuda arriba y la cuenta debajo, a todo el ancho. #}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <h1 class="mb-0 h2 me-1">Cuenta</h1>
-
-    <div class="order-1 order-md-2 ms-auto d-flex align-items-center gap-2">
-        {# Solo escritorio: en móvil, el Dashboard baja junto al selector y
-           «Nueva cuenta» lo sustituye el FAB del final de la página. #}
-        <div class="d-none d-md-flex align-items-center gap-2"
-             data-tour-step="3"
-             data-tour-title="Dashboard y nueva cuenta"
-             data-tour-text="Salta al dashboard de esta cuenta o crea otra: personal, conjunta, un viaje... puedes tener tantas como quieras.">
-            {# Una cuenta en la papelera no tiene dashboard que abrir. #}
-            {% if not isTrashed %}
-                <a href="{{ path('dashboard', {account: account.id}) }}" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center">
-                    <i class="fa-solid fa-chart-line me-1"></i>Dashboard
-                </a>
-            {% endif %}
-            <a href="{{ path('account_create') }}" class="btn btn-primary btn-sm d-inline-flex align-items-center">
-                <i class="fa-solid fa-plus me-1"></i>Nueva cuenta
-            </a>
-        </div>
+{# Cabecera con ola: título, subtítulo y «Tour guiado». La misma que en
+   account/empty (misma semilla). #}
+{% embed 'components/_wave_header.html.twig' with {
+    title: 'Cuenta',
+    subtitle: 'Tus cuentas: personales, conjuntas o para un viaje.',
+    seed: 'cuenta',
+} only %}
+    {% block actions %}
+        {% import 'partials/macros/_tour.html.twig' as tour %}
         {{ tour.help_button() }}
-    </div>
+    {% endblock %}
+{% endembed %}
 
+{# Debajo, mismo reparto que en movimientos y categorías: la cuenta y, al otro
+   extremo, las acciones; en móvil, la cuenta a todo el ancho. #}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     {# Sin prefijo «Cuenta »: ya lo dice el título. En móvil comparte fila con
        el botón de Dashboard (.account-header__*), que en escritorio va con las
        acciones. #}
-    <div class="tx-header__account order-2 order-md-1 d-flex gap-2">
+    <div class="tx-header__account d-flex gap-2">
         <div class="account-header__selector">
         {% include 'partials/_account_selector.html.twig' with {
             accounts: accounts,
@@ -75,6 +65,23 @@
                 <i class="fa-solid fa-chart-line me-1"></i>Dashboard
             </a>
         {% endif %}
+    </div>
+
+    {# Solo escritorio: en móvil, el Dashboard va junto al selector y «Nueva
+       cuenta» lo sustituye el FAB del final de la página. #}
+    <div class="ms-auto d-none d-md-flex align-items-center gap-2"
+         data-tour-step="3"
+         data-tour-title="Dashboard y nueva cuenta"
+         data-tour-text="Salta al dashboard de esta cuenta o crea otra: personal, conjunta, un viaje... puedes tener tantas como quieras.">
+        {# Una cuenta en la papelera no tiene dashboard que abrir. #}
+        {% if not isTrashed %}
+            <a href="{{ path('dashboard', {account: account.id}) }}" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center">
+                <i class="fa-solid fa-chart-line me-1"></i>Dashboard
+            </a>
+        {% endif %}
+        <a href="{{ path('account_create') }}" class="btn btn-primary btn-sm d-inline-flex align-items-center">
+            <i class="fa-solid fa-plus me-1"></i>Nueva cuenta
+        </a>
     </div>
 </div>
 

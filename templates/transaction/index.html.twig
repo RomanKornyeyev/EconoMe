@@ -17,30 +17,24 @@
 {% set recurringTourText = 'Automatiza los gastos e ingresos periódicos (nómina, alquiler, suscripciones…) para no tener que registrarlos a mano.' %}
 {% set newTxTourText = 'Registra aquí tus gastos e ingresos. Puedes encadenar varios seguidos sin cerrar la ventana.' %}
 
-{# Cabecera. En escritorio, una fila: título, cuenta y, al otro extremo, las
-   acciones. En móvil, dos: título y ayuda; debajo, la cuenta a todo el ancho.
-   El reparto lo hacen los order-* y .tx-header__account (general.css). #}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <h1 class="mb-0 h2 me-1">Movimientos</h1>
-
-    <div class="order-1 order-md-2 ms-auto d-flex align-items-center gap-2">
-        {# En móvil este botón lo sustituye el FAB del final de la página. #}
-        {% if canEdit %}
-        <button type="button" class="btn btn-primary btn-sm d-none d-md-inline-flex align-items-center"
-                data-bs-toggle="modal" data-bs-target="#transactionModal"
-                aria-keyshortcuts="N"
-                data-tour-step="5"
-                data-tour-title="Nuevo movimiento"
-                data-tour-text="{{ newTxTourText }}">
-            <i class="fa-solid fa-plus me-1"></i>Nuevo movimiento
-            {# El atajo global lo escucha tx-quick-add; aquí solo se anuncia. #}
-            <kbd class="btn-kbd ms-1" aria-hidden="true">N</kbd>
-        </button>
-        {% endif %}
+{# Cabecera con ola: título, subtítulo y «Tour guiado». La semilla es la misma
+   que en Recurrentes: al cambiar de pestaña la ola no cambia. #}
+{% embed 'components/_wave_header.html.twig' with {
+    title: 'Movimientos',
+    subtitle: 'Todos tus ingresos y gastos.',
+    seed: 'movimientos',
+} only %}
+    {% block actions %}
+        {% import 'partials/macros/_tour.html.twig' as tour %}
         {{ tour.help_button() }}
-    </div>
+    {% endblock %}
+{% endembed %}
 
-    <div class="tx-header__account order-2 order-md-1">
+{# Debajo, la cuenta y, al otro extremo, «Nuevo movimiento». En móvil, la
+   cuenta a todo el ancho (.tx-header__account, general.css) y el botón no se
+   pinta: lo sustituye el FAB del final de la página. #}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="tx-header__account">
         {% include 'partials/_account_selector.html.twig' with {
             accounts: accounts,
             current: currentAccount,
@@ -52,6 +46,23 @@
             tourText: 'Aquí ves los movimientos de la cuenta seleccionada. Cambia de cuenta cuando quieras.',
         } only %}
     </div>
+
+    {# d-none en el contenedor y no solo en el botón: vacío, en móvil dejaría
+       un hueco que, con el gap, separaría de más la fila. #}
+    {% if canEdit %}
+    <div class="ms-auto d-none d-md-flex align-items-center gap-2">
+        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center"
+                data-bs-toggle="modal" data-bs-target="#transactionModal"
+                aria-keyshortcuts="N"
+                data-tour-step="5"
+                data-tour-title="Nuevo movimiento"
+                data-tour-text="{{ newTxTourText }}">
+            <i class="fa-solid fa-plus me-1"></i>Nuevo movimiento
+            {# El atajo global lo escucha tx-quick-add; aquí solo se anuncia. #}
+            <kbd class="btn-kbd ms-1" aria-hidden="true">N</kbd>
+        </button>
+    </div>
+    {% endif %}
 </div>
 
 {% include 'transaction/_tabs.html.twig' with {
