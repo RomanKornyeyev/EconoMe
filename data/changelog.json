@@ -6,7 +6,7 @@
         "changes": [
             {
                 "type": "feat",
-                "text": "Nuevas cabeceras con una ola animada de fondo en el dashboard, Movimientos, Presupuestos, Categorías y Cuenta. Se adaptan al tema claro u oscuro y al móvil, y se quedan quietas si tienes activado «reducir movimiento»."
+                "text": "Nuevas cabeceras con una ola animada de fondo en el dashboard, Movimientos, Presupuestos, Categorías, Cuenta y Mi cuenta, que ahora te saluda por tu nombre. Se adaptan al tema claro u oscuro y al móvil, y se quedan quietas si tienes activado «reducir movimiento»."
             },
             {
                 "type": "improvement",

@@ -28,7 +28,8 @@ Piezas:
   si un value cambia en caliente, la ola se repinta: esa es la puerta para el
   futuro panel de ajustes.
 - `general.css`, sección «Cabecera con ola»: fondo y variables `--wave-*` por
-  tema.
+  tema, y `.wave-header__highlight`, la palabra en dos tonos del título («Hola,
+  Román» en Mi cuenta) con el degradado de la ola.
 
 Cómo funciona:
 
@@ -57,7 +58,9 @@ Cómo funciona:
 ### Las cabeceras de página
 
 Dashboard, Movimientos, Recurrentes, Presupuestos, Categorías y Cuenta llevan
-título, subtítulo y «Tour guiado» en la ola. La fila de controles (cuenta,
+título, subtítulo y «Tour guiado» en la ola. Mi cuenta la lleva sin tour, con
+el saludo como título visible; el `<h1>` conserva «Mi cuenta» oculto para el
+lector de pantalla. La fila de controles (cuenta,
 periodo, «Nuevo…») queda debajo, sin cambios visibles. Dos detalles en esas
 filas:
 

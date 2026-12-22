@@ -180,6 +180,14 @@ html{
 .wave-header__text     { min-width: 0; }
 .wave-header__title    { margin: 0; font-size: clamp(1.625rem, 1.25rem + 1.2vw, 2.25rem); font-weight: 500; line-height: 1.2; }
 .wave-header__subtitle { margin: .25rem 0 0; color: var(--bs-secondary-color); }
+/* Palabra del título en dos tonos («Hola, Román»): el degradado de las
+   primeras líneas de la ola, así sigue al tema. */
+.wave-header__highlight {
+    background: linear-gradient(90deg, var(--wave-c1), var(--wave-c2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
 /* Las acciones suben un poco para alinearse con la parte alta del título. */
 .wave-header__actions  { flex-shrink: 0; margin-top: -.25rem; }
 .wave-header__actions:empty { display: none; }
