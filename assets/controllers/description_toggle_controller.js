@@ -32,7 +32,7 @@ export default class extends Controller {
 
   /**
    * Abre o pliega según haya texto. Para quien cambia el valor por código sin
-   * pasar por aquí (tx-quick-add al duplicar o al reiniciar la tanda).
+   * pasar por aquí (tx-quick-add al reiniciar la tanda).
    */
   sync() {
     this.#show(this.inputTarget.value.trim() !== '');

@@ -183,25 +183,16 @@ export default class extends Controller {
     }
   }
 
-  // ── Duplicar ──────────────────────────────────────────────────────────────
+  // ── Edición ───────────────────────────────────────────────────────────────
 
   /**
-   * Clic en cualquier «Duplicar» de la página. Se escucha por delegación en vez
-   * de con un data-action porque los disparadores viven fuera de este controlador
+   * Clic en cualquier «Editar» de la página. Se escucha por delegación en vez
+   * de con un data-action porque los enlaces viven fuera de este controlador
    * (tabla, tarjetas de móvil) e incluso en HTML inyectado después por AJAX (el
    * modal de resumen), donde Stimulus no tendría a quién enganchar.
    */
   #onDocumentClick = (event) => {
     if (!this.#modalEl) return;
-
-    const dup = event.target.closest('[data-tx-duplicate]');
-    if (dup) {
-      event.preventDefault();
-      this.#toCreateMode();
-      this.#fillFrom(dup.dataset);
-      this.#openOverAnyModal();
-      return;
-    }
 
     // «Editar» es un <a> de verdad a la vista de página completa: si esto no
     // llega a ejecutarse (sin JS, o sin modal en la página), el enlace navega
@@ -227,8 +218,6 @@ export default class extends Controller {
     }
     this.#show();
   }
-
-  // ── Edición ───────────────────────────────────────────────────────────────
 
   /**
    * Abre el modal inmediatamente y trae el formulario después, como hace
@@ -271,73 +260,6 @@ export default class extends Controller {
     return '<div class="tx-form-loading d-flex align-items-center justify-content-center">'
          + '<span class="spinner-border text-secondary" role="status">'
          + '<span class="visually-hidden">Cargando…</span></span></div>';
-  }
-
-  /**
-   * Vuelca en el formulario los datos que el disparador lleva en data-tx-*. No
-   * hace falta ir al servidor a por algo que ya está pintado en la página.
-   *
-   * La fecha se copia como todo lo demás. La alternativa —dejar la pegajosa de
-   * sesión— hacía que el resultado de duplicar dependiera de un estado invisible:
-   * el mismo clic sobre la misma fila daba un formulario distinto según lo que
-   * hubieras hecho antes. Copiándola, duplicar es función de la fila que ves.
-   */
-  #fillFrom(data) {
-    this.#setField('amount', data.txAmount ?? '');
-    this.#setField('name', data.txName ?? '');
-    this.#setField('description', data.txDescription ?? '');
-    this.#setField('category', data.txCategory ?? '');
-    this.#syncDescription();
-
-    if (data.txDate) {
-      this.#setField('date', data.txDate);
-      // Es el campo que más se cambia al duplicar: se resalta para que se vea
-      // que también viene copiado y no pase inadvertido al guardar.
-      this.#flashDate();
-    }
-
-    if (data.txType) {
-      this.#setType(data.txType);
-    }
-
-    // Ningún campo despacha eventos: category-suggest escucha `input` en el
-    // nombre y `change` en el tipo, y en cuanto se entera pisa 350 ms después la
-    // categoría que acabamos de copiar. Duplicar tiene que copiar, no sugerir.
-    this.formTarget.classList.remove('was-validated');
-    this.#prefilled = true;
-  }
-
-  /**
-   * Cambia el tipo y repinta el control segmentado.
-   *
-   * Se avisa a amount-type llamándole directamente en vez de despachando
-   * `change`, porque ese evento lo escuchan los dos controladores del campo y
-   * category-suggest se traería su sugerencia por delante de la categoría
-   * copiada. Fue justo el fallo que se coló en la primera versión de duplicar.
-   */
-  #setType(value) {
-    const select = this.#field('type');
-    if (!select) return;
-
-    select.value = value;
-
-    // Mismo motivo: las categorías se reagrupan por tipo sin pasar por `change`.
-    // Si category-order aún no ha cargado, leerá el tipo nuevo al conectar.
-    const category = this.#field('category');
-    category && this.application.getControllerForElementAndIdentifier(category, 'category-order')?.reorder();
-
-    const group = select.closest('[data-controller~="amount-type"]');
-    const segmented = group && this.application.getControllerForElementAndIdentifier(group, 'amount-type');
-
-    if (segmented) {
-      segmented.sync();
-      return;
-    }
-
-    // amount-type todavía sin cargar (es lazy). Prácticamente inalcanzable: su
-    // elemento está en el DOM desde el primer render. Aun así, más vale una
-    // categoría pisada que un segmentado mintiendo sobre el tipo que se guarda.
-    select.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   #show() {
@@ -486,16 +408,16 @@ export default class extends Controller {
 
   /**
    * Abrir «Nuevo movimiento» tiene que dar un formulario en blanco, aunque la
-   * vez anterior se cerrara a medias o con un duplicado dentro. Se exceptúa la
-   * apertura que viene de duplicar, que acaba de rellenarlo a propósito.
+   * vez anterior se cerrara a medias. Se exceptúa la apertura que viene de
+   * editar, que acaba de prepararlo a propósito.
    *
-   * El interruptor de encadenar se apaga en todas las aperturas, duplicar
-   * incluido: lo normal es guardar uno y cerrar, y encadenar se pide cada vez.
+   * El interruptor de encadenar se apaga en todas las aperturas: lo normal es
+   * guardar uno y cerrar, y encadenar se pide cada vez.
    */
   #onModalShow = () => {
     this.chainTarget.checked = false;
 
-    // Duplicar y editar dejan el formulario listo antes de abrir; no se toca.
+    // Editar deja el formulario listo antes de abrir; no se toca.
     if (this.#prefilled) {
       this.#prefilled = false;
       return;
@@ -537,19 +459,11 @@ export default class extends Controller {
     return this.formTarget.querySelector(`[name$="[${name}]"]`);
   }
 
+  // Solo para campos de texto y selects. La fecha (flatpickr con altInput)
+  // necesitaría pasar por su controlador, y nunca se toca: se conserva en la tanda.
   #setField(name, value) {
     const el = this.#field(name);
-    if (!el) return;
-
-    // La fecha la lleva flatpickr con altInput: escribir en el input original
-    // no repinta lo que el usuario ve, hay que pasar por su controlador.
-    const picker = this.application.getControllerForElementAndIdentifier(el, 'date-picker');
-    if (picker) {
-      picker.setDate(value);
-      return;
-    }
-
-    el.value = value;
+    if (el) el.value = value;
   }
 
   /**
@@ -559,24 +473,6 @@ export default class extends Controller {
   #syncDescription() {
     const wrapper = this.#field('description')?.closest('[data-controller~="description-toggle"]');
     wrapper && this.application.getControllerForElementAndIdentifier(wrapper, 'description-toggle')?.sync();
-  }
-
-  /**
-   * Resalta la fecha con la misma animación que usa category-suggest al
-   * autorrellenar. Hay que pintar el campo que el usuario ve: con flatpickr, el
-   * input con `name` está oculto y quien se ve es su altInput.
-   */
-  #flashDate() {
-    const input = this.#field('date');
-    if (!input) return;
-
-    const picker = this.application.getControllerForElementAndIdentifier(input, 'date-picker');
-    const el = picker?.visibleElement ?? input;
-
-    el.classList.remove('cat-autofill-flash');
-    void el.offsetWidth; // reinicia la animación
-    el.classList.add('cat-autofill-flash');
-    el.addEventListener('animationend', () => el.classList.remove('cat-autofill-flash'), { once: true });
   }
 
   /** Spinner en el botón pulsado y bloqueo del resto mientras va la petición. */

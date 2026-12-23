@@ -46,33 +46,4 @@ export default class extends Controller {
     this.#picker?.destroy();
     this.#picker = null;
   }
-
-  /**
-   * Fija la fecha desde fuera (alta encadenada, duplicar). Hay que pasar por la
-   * API de flatpickr: con `altInput` activo, escribir en el input original no
-   * repinta el campo que el usuario ve.
-   *
-   * @param {string|Date} date  Fecha en formato Y-m-d, o un Date.
-   */
-  setDate(date) {
-    if (this.#picker) {
-      this.#picker.setDate(date, false);
-    } else {
-      this.element.value = date;
-    }
-  }
-
-  /** Fecha actual del campo en formato Y-m-d, o '' si está vacío. */
-  getDate() {
-    return this.element.value;
-  }
-
-  /**
-   * El campo que el usuario ve. Con `altInput`, flatpickr oculta el input real
-   * —el que lleva el `name`— y pinta otro al lado; quien quiera resaltar o medir
-   * el campo tiene que ir a ese.
-   */
-  get visibleElement() {
-    return this.#picker?.altInput ?? this.element;
-  }
 }

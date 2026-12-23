@@ -75,6 +75,15 @@ de `.wave-header__action`: en reposo, texto secundario y sin caja; caja de botó
 al pasar por encima. El botón redondo con «?» desapareció, y con él la regla
 `.dash-header .btn.rounded-circle`.
 
+### Fuera «Duplicar» movimiento
+
+No se usaba y añadía un botón más a cada fila del listado. Se quitó de la tabla,
+de las tarjetas del móvil y del modal de detalle, junto con la macro
+`partials/macros/_tx_duplicate.html.twig`. En `tx_quick_add_controller.js` el clic
+delegado en `document` queda solo para «Editar», y se fueron `#fillFrom()`,
+`#setType()` y `#flashDate()`. En `date_picker_controller.js` sobraban
+`setDate()`, `getDate()` y `visibleElement`, que solo usaba duplicar.
+
 ### Preferencias de la cabecera
 
 Mi cuenta tiene dos pestañas, y cada una es su propia página: Perfil en
@@ -749,6 +758,8 @@ las dos ramas.**
 
 Expone `setDate()` porque con `altInput` escribir en el input original no repinta lo que el usuario ve; quien quiera cambiar la fecha desde fuera tiene que pasar por el controller.
 
+> **Desde v1.9.0 ya no.** Solo lo usaba «Duplicar»; al quitarlo se fueron `setDate()`, `getDate()` y `visibleElement`. Si algún día hay que fijar la fecha desde fuera, vuelve a hacer falta pasar por `this.#picker.setDate()`.
+
 *El formulario de recurrentes sigue con su `<script>` inline: allí no hay re-render por AJAX y su init está acoplado a la previsualización de frecuencia.*
 
 ### Fecha pegajosa
@@ -758,6 +769,8 @@ Expone `setDate()` porque con `altInput` escribir en el input original no repint
 El alcance es la sesión a propósito: es un apaño para la tanda que estás metiendo, no una preferencia. Mañana lo correcto vuelve a ser hoy.
 
 ### Duplicar
+
+> **Desde v1.9.0 ya no existe.** «Duplicar» se quitó del todo (ver v1.9.0). Lo de abajo queda como historia.
 
 Los disparadores llevan los datos en `data-tx-*` (macro `partials/macros/_tx_duplicate.html.twig`) y `tx-quick-add` los escucha **por delegación en `document`**, no con `data-action`: viven fuera del controller (tabla, tarjetas de móvil) e incluso en HTML inyectado después (el modal de resumen), donde Stimulus no tendría a quién enganchar.
 

@@ -16,8 +16,8 @@ import { Controller } from '@hotwired/stimulus';
  * El tipo se lee del campo hermano `[type]` del mismo formulario, igual que
  * tx-quick-add localiza sus campos, para no obligar a las plantillas a envolver
  * los dos campos en un mismo elemento. Ese campo lanza `change` al pulsar el
- * segmentado (amount-type); quien cambie el tipo sin evento —duplicar en el
- * alta rápida— llama a `reorder()` directamente.
+ * segmentado (amount-type); quien cambie el tipo sin evento puede llamar a
+ * `reorder()` directamente.
  */
 /* stimulusFetch: 'lazy' */
 export default class extends Controller {

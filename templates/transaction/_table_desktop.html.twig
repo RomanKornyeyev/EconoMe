@@ -1,4 +1,3 @@
-{% import 'partials/macros/_tx_duplicate.html.twig' as dup %}
 {% set q = app.request.query.all %}
 {% set sf = sortField ?? app.request.query.get('sortBy', 'date') %}
 {% set sd = sortDir ?? app.request.query.get('sortDir', 'desc') %}
@@ -101,12 +100,6 @@
 							   data-bs-toggle="tooltip" data-bs-title="Editar" aria-label="Editar">
 								<i class="fa-solid fa-pen fa-sm"></i>
 							</a>
-							<button type="button"
-							        class="btn btn-sm btn-outline-primary py-0 px-1"
-							        data-bs-toggle="tooltip" data-bs-title="Duplicar" aria-label="Duplicar"
-							        {{ dup.attrs(tx) }}>
-								<i class="fa-solid fa-copy fa-sm"></i>
-							</button>
 							<button type="button"
 							        class="btn btn-sm btn-outline-danger py-0 px-1"
 							        data-bs-toggle="tooltip" data-bs-title="Eliminar" aria-label="Eliminar"
