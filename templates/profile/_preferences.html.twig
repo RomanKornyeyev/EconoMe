@@ -1,0 +1,179 @@
+{#
+    Mi cuenta > Preferencias: tema y cabecera con ola.
+
+    - Tema: los mismos botones data-bs-theme-value que el desplegable de la
+      barra; color_mode.js los maneja todos a la vez, así que cambiar uno
+      marca el otro.
+    - Cabecera: formulario normal (POST a app_profile_banner) con vista previa
+      en vivo en banner_preferences_controller.js. Cada ajuste numérico se
+      elige entre unas pocas opciones (`options`, abajo), todas dentro de los
+      rangos de UserSettings::BANNER_RANGES; la entidad limpia lo que llega.
+      La opción «Normal» de cada ajuste es su valor por defecto.
+
+    Recibe `settings` (UserSettings o null, en usuarios antiguos sin fila).
+#}
+{% set defaults = constant('App\\Entity\\UserSettings::BANNER_DEFAULTS') %}
+{% set banner = settings ? settings.resolvedBannerPreferences : defaults %}
+{% set saved = settings ? settings.bannerPreferences : [] %}
+{% set palettes = {oceano: 'Océano', primario: 'Primario', esmeralda: 'Esmeralda', atardecer: 'Atardecer'} %}
+{# Opciones de cada ajuste: [valor, etiqueta] #}
+{% set options = {
+	speed:     [[0, 'Quieta'], [0.65, 'Lenta'], [1.3, 'Normal'], [2.6, 'Rápida']],
+	alpha:     [[0.75, 'Suave'], [1, 'Normal'], [1.25, 'Intensa']],
+	lines:     [[40, 'Pocas'], [60, 'Normal'], [80, 'Muchas']],
+	amplitude: [[0.75, 'Plana'], [1, 'Normal'], [1.25, 'Alta']],
+	spread:    [[0, 'Fina'], [1, 'Normal'], [1.5, 'Abierta']],
+} %}
+{# Avanzado sale abierto si el usuario ya tocó alguno de sus ajustes #}
+{% set advancedOpen = saved|keys|filter(k => k in ['alpha', 'lines', 'amplitude', 'spread'])|length > 0 %}
+
+{# Control segmentado: radios ocultos (btn-check) con sus etiquetas en fila.
+   Se marca la opción más cercana a lo guardado, así un valor que no coincide
+   con ninguna (anterior a estas opciones o tocado a mano) no deja el grupo
+   sin marcar. #}
+{% macro segmented(key, label, options, value) %}
+	{% set nearest = (options|sort((a, b) => (a[0] - value)|abs <=> (b[0] - value)|abs)|first)[0] %}
+	<fieldset>
+		<legend class="form-label small fw-semibold mb-2">{{ label }}</legend>
+		<div class="banner-segmented">
+			{% for option in options %}
+				<input type="radio" class="btn-check" name="banner[{{ key }}]" id="banner-{{ key }}-{{ loop.index }}" value="{{ option[0] }}" {{ option[0] == nearest ? 'checked' }}>
+				<label class="banner-segmented__option" for="banner-{{ key }}-{{ loop.index }}">{{ option[1] }}</label>
+			{% endfor %}
+		</div>
+	</fieldset>
+{% endmacro %}
+
+{# 1) Cabecera #}
+<form method="post" action="{{ path('app_profile_banner') }}" class="card shadow-sm bg-body-tertiary" autocomplete="off"
+	data-controller="banner-preferences"
+	data-action="input->banner-preferences#update change->banner-preferences#update"
+	data-banner-preferences-defaults-value="{{ defaults|json_encode }}">
+	<input type="hidden" name="_token" value="{{ csrf_token('banner_preferences') }}">
+
+	<div class="card-body">
+		<div class="d-flex align-items-baseline flex-wrap column-gap-2 mb-3">
+			<h2 class="h5 mb-0">Cabecera</h2>
+			<span class="small text-body-secondary">La ola de todas las páginas. Los cambios se ven arriba al momento.</span>
+		</div>
+
+		<fieldset>
+			<legend class="fs-6 fw-semibold mb-1">Efecto</legend>
+			<p class="small text-body-secondary mb-3">Se queda fija si tu dispositivo reduce las animaciones.</p>
+
+			<div class="row g-3">
+				<div class="col-md-6">
+					<label class="banner-effect">
+						<span class="d-flex align-items-center gap-2">
+							<input class="form-check-input mt-0" type="radio" name="banner[effect]" value="wave" {{ banner.effect == 'wave' ? 'checked' }}>
+							<span class="fw-semibold">Onda</span>
+						</span>
+						<span class="d-block small text-body-secondary mt-1">Una malla de líneas que ondula.</span>
+						{# Cabecera en miniatura con su propia ola: la vista previa la sigue en vivo #}
+						<span class="wave-header banner-effect__sample" aria-hidden="true"
+							data-controller="wave-header"
+							data-banner-preferences-target="preview"
+							data-palette="{{ banner.palette }}"
+							data-wave-header-seed-value="preferencias"
+							data-wave-header-speed-value="{{ banner.speed }}"
+							data-wave-header-lines-value="{{ banner.lines }}"
+							data-wave-header-amplitude-value="{{ banner.amplitude }}"
+							data-wave-header-spread-value="{{ banner.spread }}"
+							data-wave-header-alpha-value="{{ banner.alpha }}">
+							<span class="wave-header__backdrop" data-wave-header-target="backdrop"></span>
+						</span>
+					</label>
+				</div>
+				<div class="col-md-6">
+					<label class="banner-effect">
+						<span class="d-flex align-items-center gap-2">
+							<input class="form-check-input mt-0" type="radio" name="banner[effect]" value="none" {{ banner.effect == 'none' ? 'checked' }}>
+							<span class="fw-semibold">Ninguno</span>
+						</span>
+						<span class="d-block small text-body-secondary mt-1">Una cabecera sobria, sin animación.</span>
+						<span class="wave-header banner-effect__sample" aria-hidden="true">Sin animación</span>
+					</label>
+				</div>
+			</div>
+		</fieldset>
+
+		{# Con «Ninguno» se ocultan, pero se siguen enviando: no se pierden los ajustes #}
+		<div data-banner-preferences-target="waveSettings" {{ banner.effect != 'wave' ? 'hidden' }}>
+			<hr class="my-4">
+			<h3 class="fs-6 fw-semibold mb-3">Ajustes de la onda</h3>
+
+			<div class="row g-4">
+				<div class="col-md-6 col-lg-4">
+					{{ _self.segmented('speed', 'Velocidad', options.speed, banner.speed) }}
+				</div>
+				<div class="col-md-6 col-lg-4">
+					<fieldset>
+						<legend class="form-label small fw-semibold mb-2">
+							Paleta <span class="fw-normal text-body-secondary" data-banner-preferences-target="paletteLabel">{{ palettes[banner.palette] }}</span>
+						</legend>
+						<div class="d-flex flex-wrap gap-2 p-1">
+							{% for key, label in palettes %}
+								<input type="radio" class="btn-check" name="banner[palette]" id="banner-palette-{{ key }}" value="{{ key }}" data-label="{{ label }}" {{ banner.palette == key ? 'checked' }}>
+								<label class="banner-swatch" for="banner-palette-{{ key }}" data-palette="{{ key }}" title="{{ label }}">
+									<span class="visually-hidden">{{ label }}</span>
+								</label>
+							{% endfor %}
+						</div>
+					</fieldset>
+				</div>
+			</div>
+
+			<button type="button" class="btn btn-link btn-sm px-0 mt-3 text-body-secondary text-decoration-none banner-advanced-toggle"
+				data-bs-toggle="collapse" data-bs-target="#banner-advanced" aria-controls="banner-advanced" aria-expanded="{{ advancedOpen ? 'true' : 'false' }}">
+				<i class="fa-solid fa-chevron-down me-1" aria-hidden="true"></i>Avanzado
+			</button>
+			<div class="collapse {{ advancedOpen ? 'show' }}" id="banner-advanced">
+				<div class="row g-4 pt-3">
+					<div class="col-md-6 col-lg-4">
+						{{ _self.segmented('alpha', 'Intensidad', options.alpha, banner.alpha) }}
+					</div>
+					<div class="col-md-6 col-lg-4">
+						{{ _self.segmented('lines', 'Líneas', options.lines, banner.lines) }}
+					</div>
+					<div class="col-md-6 col-lg-4">
+						{{ _self.segmented('amplitude', 'Amplitud', options.amplitude, banner.amplitude) }}
+					</div>
+					<div class="col-md-6 col-lg-4">
+						{{ _self.segmented('spread', 'Apertura', options.spread, banner.spread) }}
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="card-footer bg-transparent d-flex flex-wrap align-items-center gap-2">
+		<button type="button" class="btn btn-link px-0 me-auto text-decoration-none" data-action="banner-preferences#restoreDefaults">
+			<i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i>Valores por defecto
+		</button>
+		<button type="button" class="btn btn-outline-secondary" data-banner-preferences-target="discard" data-action="banner-preferences#discard" disabled>
+			Descartar
+		</button>
+		<button type="submit" class="btn btn-primary">Guardar</button>
+	</div>
+</form>
+
+{# 2) Tema #}
+<div class="card shadow-sm bg-body-tertiary mt-3">
+	<div class="card-body">
+		<div class="d-flex align-items-baseline flex-wrap column-gap-2 mb-3">
+			<h2 class="h5 mb-0">Tema</h2>
+			<span class="small text-body-secondary">También desde el botón de tema de la barra.</span>
+		</div>
+		<div class="btn-group btn-group-sm" role="group" aria-label="Tema">
+			<button type="button" class="btn btn-outline-primary" data-bs-theme-value="light" aria-pressed="false">
+				<i class="fa-solid fa-sun me-1" aria-hidden="true"></i>Light
+			</button>
+			<button type="button" class="btn btn-outline-primary" data-bs-theme-value="dark" aria-pressed="false">
+				<i class="fa-solid fa-moon me-1" aria-hidden="true"></i>Dark
+			</button>
+			<button type="button" class="btn btn-outline-primary" data-bs-theme-value="auto" aria-pressed="false">
+				<i class="fa-solid fa-circle-half-stroke me-1" aria-hidden="true"></i>Auto
+			</button>
+		</div>
+	</div>
+</div>

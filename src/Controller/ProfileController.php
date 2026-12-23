@@ -19,6 +19,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 // Entities, repositories, forms
 use App\Entity\User;
+use App\Entity\UserSettings;
 use App\Form\ProfileType;
 use App\Form\PrivacyType;
 use App\Form\ChangeEmailType;
@@ -262,6 +263,40 @@ class ProfileController extends AbstractController
         return $this->render('profile/privacy.html.twig', [
             'form' => $form,
         ]);
+    }
+
+    /**
+     * Guarda la personalización de la cabecera con ola (Mi cuenta >
+     * Preferencias). Llega tal cual del formulario: la entidad descarta lo
+     * desconocido, ajusta a rango y no guarda lo que coincide con el valor por
+     * defecto (UserSettings::setBannerPreferences).
+     */
+    #[Route('/preferencias/cabecera', name: 'app_profile_banner', methods: ['POST'])]
+    public function bannerPreferences(Request $request, EntityManagerInterface $em): RedirectResponse
+    {
+        $user = $this->getUser();
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException('Debes iniciar sesión para acceder a tu perfil.');
+        }
+
+        if (!$this->isCsrfTokenValid('banner_preferences', $request->request->get('_token'))) {
+            $this->addFlash('danger', 'La sesión ha caducado. Vuelve a intentarlo.');
+            return $this->redirectToRoute('app_profile_index', ['tab' => 'preferencias']);
+        }
+
+        $settings = $user->getSettings();
+        // Usuarios antiguos sin settings creados en el registro
+        if ($settings === null) {
+            $settings = new UserSettings($user);
+            $user->setSettings($settings);
+            $em->persist($settings);
+        }
+
+        $settings->setBannerPreferences($request->request->all('banner'));
+        $em->flush();
+
+        $this->addFlash('success', 'Cabecera guardada.');
+        return $this->redirectToRoute('app_profile_index', ['tab' => 'preferencias']);
     }
 
     #[Route('/email', name: 'app_profile_email', methods: ['GET', 'POST'])]

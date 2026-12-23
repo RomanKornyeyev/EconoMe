@@ -35,25 +35,31 @@
 
   setTheme(getPreferredTheme())
 
+  // Hay botones de tema en el desplegable de la barra y en Mi cuenta >
+  // Preferencias: se marcan todos los del tema activo, asi ambos selectores
+  // van a la par.
   const showActiveTheme = (theme, focus = false) => {
+    document.querySelectorAll('[data-bs-theme-value]').forEach(element => {
+      const isActive = element.dataset.bsThemeValue === theme
+      element.classList.toggle('active', isActive)
+      element.setAttribute('aria-pressed', String(isActive))
+    })
+
     const themeSwitcher = document.querySelector('#bd-theme')
 
     if (!themeSwitcher) {
       return
     }
 
+    // El icono del boton de la barra sale de su propio desplegable
     const themeSwitcherText = document.querySelector('#bd-theme-text')
     const activeThemeIcon = document.querySelector('.theme-icon-active use')
-    const btnToActive = document.querySelector(`[data-bs-theme-value="${theme}"]`)
+    const btnToActive = document.querySelector(`#bd-theme + .dropdown-menu [data-bs-theme-value="${theme}"]`)
+    if (!btnToActive) {
+      return
+    }
     const svgOfActiveBtn = btnToActive.querySelector('svg use').getAttribute('href')
 
-    document.querySelectorAll('[data-bs-theme-value]').forEach(element => {
-      element.classList.remove('active')
-      element.setAttribute('aria-pressed', 'false')
-    })
-
-    btnToActive.classList.add('active')
-    btnToActive.setAttribute('aria-pressed', 'true')
     activeThemeIcon.setAttribute('href', svgOfActiveBtn)
     const themeSwitcherLabel = `${themeSwitcherText.textContent} (${btnToActive.dataset.bsThemeValue})`
     themeSwitcher.setAttribute('aria-label', themeSwitcherLabel)
@@ -79,7 +85,9 @@
           const theme = toggle.getAttribute('data-bs-theme-value')
           setStoredTheme(theme)
           setTheme(theme)
-          showActiveTheme(theme, true)
+          // El foco vuelve al boton de la barra solo si se eligio en su
+          // desplegable; desde Preferencias se queda donde esta.
+          showActiveTheme(theme, toggle.closest('.dropdown-menu') !== null)
         })
       })
   })

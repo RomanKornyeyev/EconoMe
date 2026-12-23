@@ -75,6 +75,44 @@ de `.wave-header__action`: en reposo, texto secundario y sin caja; caja de botó
 al pasar por encima. El botón redondo con «?» desapareció, y con él la regla
 `.dash-header .btn.rounded-circle`.
 
+### Preferencias de la cabecera
+
+Mi cuenta se divide en dos pestañas, Perfil y Preferencias (`tabs_controller.js`).
+La activa la pinta el servidor según `?tab=`, y el controlador reescribe ese
+parámetro al cambiar de pestaña, así recargar deja la misma abierta.
+
+- **Datos:** columna JSON `user_settings.banner_preferences`, solo con lo que el
+  usuario ha cambiado (`[]` = todo por defecto). Valores por defecto, rangos y
+  opciones en las constantes `BANNER_*` de `UserSettings`; el setter limpia lo
+  que recibe (claves desconocidas fuera, números ajustados a rango, fuera lo
+  que coincide con el valor por defecto). El formulario no valida: lo hace la
+  entidad, y `getResolvedBannerPreferences()` vuelve a limpiar al leer.
+- **Cabecera:** `_wave_header.html.twig` escribe las preferencias en los
+  `data-wave-header-*-value` y la paleta en `data-palette`. Con el efecto
+  «Ninguno» no pone el controlador: queda solo el fondo.
+- **Paletas:** reglas `[data-palette="…"]` en `general.css`, por tema, que
+  valen para cualquier elemento (también las muestras redondas del formulario).
+  La ola relee los colores al cambiar `data-palette` en su cabecera. Una paleta
+  nueva pide su regla CSS y su entrada en `BANNER_CHOICES` y en la lista de
+  `profile/_preferences.html.twig`.
+- **Controles:** cada ajuste numérico se elige entre 3 o 4 opciones (control
+  segmentado, `.banner-segmented`), definidas en `options` de
+  `profile/_preferences.html.twig`; la «Normal» es el valor por defecto. Se
+  marca la opción más cercana a lo guardado, por si hay un valor que no
+  coincide con ninguna. Los rangos de la entidad siguen siendo la red de
+  seguridad: todas las opciones caben en ellos.
+- **Vista previa en vivo:** `banner_preferences_controller.js` solo toca
+  atributos de la cabecera de la página y de la miniatura: los values (Stimulus
+  repinta), `data-palette` y el `data-controller` para encender o apagar la ola.
+  «Descartar» es `form.reset()`, porque los valores iniciales del formulario son
+  los guardados.
+- **Tema:** los botones de Preferencias llevan el mismo `data-bs-theme-value`
+  que el desplegable de la barra. `color_mode.js` marca ahora todos los del tema
+  activo, así ambos selectores van a la par, y solo devuelve el foco al botón de
+  la barra si se eligió desde su desplegable.
+- Los valores por defecto viven en dos sitios: `UserSettings::BANNER_DEFAULTS`
+  y `WAVE_DEFAULTS` (`wave_backdrop.js`). Hay que cambiarlos a la vez.
+
 ## v1.8.0 — EconoMe en el móvil
 
 ### Foto de perfil: fuera SVG

@@ -11,9 +11,11 @@ import { WaveBackdrop, WAVE_DEFAULTS } from '../js/wave_backdrop.js';
  * entre sus acciones no quede cortado.
  *
  * Cada ajuste del dibujo es un value, con los mismos valores por defecto que
- * WAVE_DEFAULTS. Hoy solo se usa `seed` (una ola distinta por página), pero
- * cambiar cualquiera en caliente repinta la ola: es la puerta para un panel de
- * ajustes.
+ * WAVE_DEFAULTS. `seed` da una ola distinta por página; speed, lines,
+ * amplitude, spread y alpha los escribe el parcial con las preferencias del
+ * usuario. Cambiar cualquiera en caliente repinta la ola: así funciona la
+ * vista previa de Mi cuenta > Preferencias (banner_preferences_controller.js).
+ * La paleta no es un value: es data-palette en la cabecera, y la resuelve CSS.
  */
 /* stimulusFetch: 'lazy' */
 export default class extends Controller {

@@ -31,10 +31,26 @@
 
     El dibujo va en wave_header_controller.js + assets/js/wave_backdrop.js; el
     fondo y los colores por tema, en general.css (.wave-header).
+
+    Sigue las preferencias del usuario (Mi cuenta > Preferencias; ver
+    UserSettings::getResolvedBannerPreferences): los ajustes van a los values
+    del controlador y la paleta a data-palette. Con el efecto «Ninguno» no se
+    pone el controlador y queda solo el fondo. Los data-wave-header-*-value se
+    escriben igualmente: la vista previa de Preferencias activa el controlador
+    en caliente y los necesita.
 #}
+{% set banner = app.user and app.user.settings
+    ? app.user.settings.resolvedBannerPreferences
+    : constant('App\\Entity\\UserSettings::BANNER_DEFAULTS') %}
 <header class="wave-header {{ class|default('mb-3') }}"
-        data-controller="wave-header"
-        data-wave-header-seed-value="{{ seed|default(title) }}">
+        {% if banner.effect == 'wave' %}data-controller="wave-header"{% endif %}
+        data-palette="{{ banner.palette }}"
+        data-wave-header-seed-value="{{ seed|default(title) }}"
+        data-wave-header-speed-value="{{ banner.speed }}"
+        data-wave-header-lines-value="{{ banner.lines }}"
+        data-wave-header-amplitude-value="{{ banner.amplitude }}"
+        data-wave-header-spread-value="{{ banner.spread }}"
+        data-wave-header-alpha-value="{{ banner.alpha }}">
     <div class="wave-header__backdrop" data-wave-header-target="backdrop" aria-hidden="true"></div>
 
     <div class="wave-header__body">

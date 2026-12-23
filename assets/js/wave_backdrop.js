@@ -8,8 +8,8 @@
  *
  * - Colores, opacidad y grosor salen de variables CSS del elemento anfitrión
  *   (--wave-c1/2/3, --wave-alpha, --wave-width; ver general.css), así que el
- *   tema claro/oscuro se resuelve en CSS. Al cambiar data-bs-theme en <html>
- *   se releen y se redibuja.
+ *   tema claro/oscuro y la paleta se resuelven en CSS. Al cambiar data-bs-theme
+ *   en <html> o data-palette en el anfitrión se releen y se redibuja.
  * - La forma sale de una semilla: la misma semilla da siempre la misma ola,
  *   así cada página tiene la suya.
  * - Solo anima cuando se ve: se para fuera de pantalla, con la pestaña oculta
@@ -91,12 +91,14 @@ export class WaveBackdrop {
         this.onVisibility = () => this.sync();
         document.addEventListener('visibilitychange', this.onVisibility);
 
-        // Tema: color_mode.js cambia data-bs-theme en <html>.
+        // Tema (color_mode.js cambia data-bs-theme en <html>) y paleta
+        // (data-palette en el anfitrión; la cambia en vivo Mi cuenta > Preferencias).
         this.themeObserver = new MutationObserver(() => {
             this.readColors();
             this.draw();
         });
         this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+        this.themeObserver.observe(host, { attributes: true, attributeFilter: ['data-palette'] });
 
         this.onMotionPref = () => this.sync();
         reducedMotionQuery.addEventListener('change', this.onMotionPref);

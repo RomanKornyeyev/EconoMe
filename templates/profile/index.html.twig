@@ -12,7 +12,6 @@
 			subtitle: 'Gestiona tus datos, seguridad y correo electrónico.',
 			seed: 'mi-cuenta',
 			name: app.user.name,
-			class: 'mb-4',
 		} only %}
 			{% block heading %}
 				<h1 class="wave-header__title">
@@ -20,6 +19,28 @@
 				</h1>
 			{% endblock %}
 		{% endembed %}
+
+		{# Pestañas Perfil / Preferencias (tabs_controller.js). La activa la pinta
+		   ya el servidor según ?tab=, así no salta al cargar. #}
+		{% set activeTab = app.request.query.get('tab') == 'preferencias' ? 'preferencias' : 'perfil' %}
+		<div data-controller="tabs">
+		<ul class="nav nav-tabs mb-3" role="tablist">
+			{% for tab in [
+				{name: 'perfil', label: 'Perfil', icon: 'fa-user'},
+				{name: 'preferencias', label: 'Preferencias', icon: 'fa-sliders'},
+			] %}
+				{% set isActive = tab.name == activeTab %}
+				<li class="nav-item" role="presentation">
+					<button type="button" class="nav-link {{ isActive ? 'active' }}" id="tab-{{ tab.name }}" role="tab"
+						aria-controls="panel-{{ tab.name }}" aria-selected="{{ isActive ? 'true' : 'false' }}" tabindex="{{ isActive ? 0 : -1 }}"
+						data-tabs-target="tab" data-tabs-name-param="{{ tab.name }}" data-action="tabs#select keydown->tabs#key">
+						<i class="fa-solid {{ tab.icon }} me-1" aria-hidden="true"></i>{{ tab.label }}
+					</button>
+				</li>
+			{% endfor %}
+		</ul>
+
+		<div id="panel-perfil" role="tabpanel" aria-labelledby="tab-perfil" data-tabs-target="panel" data-tab-name="perfil" {{ activeTab != 'perfil' ? 'hidden' }}>
 
 		{# Estado de cuenta / avisos #}
 		{% if profile.hasPendingEmail %}
@@ -210,6 +231,13 @@
 		</div>
 
 		</div>
+
+		</div>{# /panel-perfil #}
+
+		<div id="panel-preferencias" role="tabpanel" aria-labelledby="tab-preferencias" data-tabs-target="panel" data-tab-name="preferencias" {{ activeTab != 'preferencias' ? 'hidden' }}>
+			{{ include('profile/_preferences.html.twig', {settings: app.user.settings}) }}
+		</div>
+		</div>{# /tabs #}
 
 	<script>
 		(function () {
