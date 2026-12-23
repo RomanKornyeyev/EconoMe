@@ -36,7 +36,7 @@
   setTheme(getPreferredTheme())
 
   // Hay botones de tema en el desplegable de la barra y en Mi cuenta >
-  // Preferencias: se marcan todos los del tema activo, asi ambos selectores
+  // Apariencia: se marcan todos los del tema activo, asi ambos selectores
   // van a la par.
   const showActiveTheme = (theme, focus = false) => {
     document.querySelectorAll('[data-bs-theme-value]').forEach(element => {
@@ -86,7 +86,7 @@
           setStoredTheme(theme)
           setTheme(theme)
           // El foco vuelve al boton de la barra solo si se eligio en su
-          // desplegable; desde Preferencias se queda donde esta.
+          // desplegable; desde Apariencia se queda donde esta.
           showActiveTheme(theme, toggle.closest('.dropdown-menu') !== null)
         })
       })

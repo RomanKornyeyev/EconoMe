@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Apariencia
+{% endblock %}
+
+{% block content %}
+	{{ include('profile/_header.html.twig', {active: 'appearance'}) }}
+	{{ include('profile/_appearance.html.twig', {settings: app.user.settings}) }}
+{% endblock %}

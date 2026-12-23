@@ -92,7 +92,7 @@ export class WaveBackdrop {
         document.addEventListener('visibilitychange', this.onVisibility);
 
         // Tema (color_mode.js cambia data-bs-theme en <html>) y paleta
-        // (data-palette en el anfitrión; la cambia en vivo Mi cuenta > Preferencias).
+        // (data-palette en el anfitrión; la cambia en vivo Mi cuenta > Apariencia).
         this.themeObserver = new MutationObserver(() => {
             this.readColors();
             this.draw();

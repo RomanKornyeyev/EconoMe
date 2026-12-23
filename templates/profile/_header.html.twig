@@ -1,5 +1,5 @@
 {#
-    Cabecera de Mi cuenta con las pestañas Perfil / Preferencias, compartida
+    Cabecera de Mi cuenta con las pestañas Perfil / Apariencia, compartida
     por las dos vistas (cada pestaña es su propia página, como en
     transaction/_tabs.html.twig).
 
@@ -7,7 +7,7 @@
     sigue oyendo en el propio h1.
 
     Variables:
-    - active: 'profile' | 'preferences'
+    - active: 'profile' | 'appearance'
 #}
 {% embed 'components/_wave_header.html.twig' with {
 	title: 'Mi cuenta',
@@ -25,7 +25,7 @@
 <ul class="nav nav-tabs mb-3">
 	{% for tab in [
 		{key: 'profile', route: 'app_profile_index', label: 'Perfil', icon: 'fa-user'},
-		{key: 'preferences', route: 'app_profile_preferences', label: 'Preferencias', icon: 'fa-sliders'},
+		{key: 'appearance', route: 'app_profile_appearance', label: 'Apariencia', icon: 'fa-paintbrush'},
 	] %}
 		<li class="nav-item">
 			<a class="nav-link{{ active == tab.key ? ' active' : '' }}"

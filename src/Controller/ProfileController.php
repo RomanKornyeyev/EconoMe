@@ -266,26 +266,26 @@ class ProfileController extends AbstractController
     }
 
     /**
-     * Mi cuenta > Preferencias: cabecera con ola y tema. Pestaña hermana de
+     * Mi cuenta > Apariencia: cabecera con ola y tema. Pestaña hermana de
      * Perfil (profile/_header.html.twig).
      */
-    #[Route('/preferencias', name: 'app_profile_preferences', methods: ['GET'])]
-    public function preferences(): Response
+    #[Route('/apariencia', name: 'app_profile_appearance', methods: ['GET'])]
+    public function appearance(): Response
     {
         if (!$this->getUser() instanceof User) {
             throw $this->createAccessDeniedException('Debes iniciar sesión para acceder a tu perfil.');
         }
 
-        return $this->render('profile/preferences.html.twig');
+        return $this->render('profile/appearance.html.twig');
     }
 
     /**
      * Guarda la personalización de la cabecera con ola (Mi cuenta >
-     * Preferencias). Llega tal cual del formulario: la entidad descarta lo
+     * Apariencia). Llega tal cual del formulario: la entidad descarta lo
      * desconocido, ajusta a rango y no guarda lo que coincide con el valor por
      * defecto (UserSettings::setBannerPreferences).
      */
-    #[Route('/preferencias/cabecera', name: 'app_profile_banner', methods: ['POST'])]
+    #[Route('/apariencia/cabecera', name: 'app_profile_banner', methods: ['POST'])]
     public function bannerPreferences(Request $request, EntityManagerInterface $em): RedirectResponse
     {
         $user = $this->getUser();
@@ -295,7 +295,7 @@ class ProfileController extends AbstractController
 
         if (!$this->isCsrfTokenValid('banner_preferences', $request->request->get('_token'))) {
             $this->addFlash('danger', 'La sesión ha caducado. Vuelve a intentarlo.');
-            return $this->redirectToRoute('app_profile_preferences');
+            return $this->redirectToRoute('app_profile_appearance');
         }
 
         $settings = $user->getSettings();
@@ -310,7 +310,7 @@ class ProfileController extends AbstractController
         $em->flush();
 
         $this->addFlash('success', 'Cabecera guardada.');
-        return $this->redirectToRoute('app_profile_preferences');
+        return $this->redirectToRoute('app_profile_appearance');
     }
 
     #[Route('/email', name: 'app_profile_email', methods: ['GET', 'POST'])]

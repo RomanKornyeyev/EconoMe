@@ -84,14 +84,18 @@ delegado en `document` queda solo para «Editar», y se fueron `#fillFrom()`,
 `#setType()` y `#flashDate()`. En `date_picker_controller.js` sobraban
 `setDate()`, `getDate()` y `visibleElement`, que solo usaba duplicar.
 
-### Preferencias de la cabecera
+### Apariencia: preferencias de la cabecera y tema
 
 Mi cuenta tiene dos pestañas, y cada una es su propia página: Perfil en
-`/perfil/` (`app_profile_index`) y Preferencias en `/perfil/preferencias`
-(`app_profile_preferences`). La cabecera con ola y las pestañas (enlaces, como
+`/perfil/` (`app_profile_index`) y Apariencia en `/perfil/apariencia`
+(`app_profile_appearance`). Se llama «Apariencia» porque hoy solo hay ajustes
+visuales: `/perfil/preferencias` queda libre para una futura pestaña de
+preferencias no visuales (notificaciones, idioma…). Lo que sí sigue llamándose
+`banner_preferences` (columna, entidad, `banner_preferences_controller.js`) son
+las preferencias de la cabecera como dato. La cabecera con ola y las pestañas (enlaces, como
 en Movimientos / Recurrentes) van en `profile/_header.html.twig`, compartido por
 las dos. Guardar la cabecera es un POST a `app_profile_banner` que vuelve a
-Preferencias.
+Apariencia.
 
 - **Datos:** columna JSON `user_settings.banner_preferences`, solo con lo que el
   usuario ha cambiado (`[]` = todo por defecto). Valores por defecto, rangos y
@@ -106,10 +110,10 @@ Preferencias.
   valen para cualquier elemento (también las muestras redondas del formulario).
   La ola relee los colores al cambiar `data-palette` en su cabecera. Una paleta
   nueva pide su regla CSS y su entrada en `BANNER_CHOICES` y en la lista de
-  `profile/_preferences.html.twig`.
+  `profile/_appearance.html.twig`.
 - **Controles:** cada ajuste numérico se elige entre 3 o 4 opciones (control
   segmentado, `.banner-segmented`), definidas en `options` de
-  `profile/_preferences.html.twig`; la «Normal» es el valor por defecto. Se
+  `profile/_appearance.html.twig`; la «Normal» es el valor por defecto. Se
   marca la opción más cercana a lo guardado, por si hay un valor que no
   coincide con ninguna. Los rangos de la entidad siguen siendo la red de
   seguridad: todas las opciones caben en ellos.
@@ -118,7 +122,7 @@ Preferencias.
   repinta), `data-palette` y el `data-controller` para encender o apagar la ola.
   «Descartar» es `form.reset()`, porque los valores iniciales del formulario son
   los guardados.
-- **Tema:** los botones de Preferencias llevan el mismo `data-bs-theme-value`
+- **Tema:** los botones de Apariencia llevan el mismo `data-bs-theme-value`
   que el desplegable de la barra. `color_mode.js` marca ahora todos los del tema
   activo, así ambos selectores van a la par, y solo devuelve el foco al botón de
   la barra si se eligió desde su desplegable.

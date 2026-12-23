@@ -32,11 +32,11 @@
     El dibujo va en wave_header_controller.js + assets/js/wave_backdrop.js; el
     fondo y los colores por tema, en general.css (.wave-header).
 
-    Sigue las preferencias del usuario (Mi cuenta > Preferencias; ver
+    Sigue las preferencias del usuario (Mi cuenta > Apariencia; ver
     UserSettings::getResolvedBannerPreferences): los ajustes van a los values
     del controlador y la paleta a data-palette. Con el efecto «Ninguno» no se
     pone el controlador y queda solo el fondo. Los data-wave-header-*-value se
-    escriben igualmente: la vista previa de Preferencias activa el controlador
+    escriben igualmente: la vista previa de Apariencia activa el controlador
     en caliente y los necesita.
 #}
 {% set banner = app.user and app.user.settings

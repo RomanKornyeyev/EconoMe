@@ -1,7 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 
 /**
- * Mi cuenta > Preferencias > Cabecera (profile/_preferences.html.twig).
+ * Mi cuenta > Apariencia > Cabecera (profile/_appearance.html.twig).
  *
  * Vista previa en vivo: cada cambio del formulario se aplica al momento a la
  * cabecera de la página y a la miniatura de la tarjeta «Onda», sin guardar.
