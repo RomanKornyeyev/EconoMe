@@ -1,7 +1,7 @@
 [
     {
         "version": "v1.9.0",
-        "date": "2026-12-22",
+        "date": "2026-12-23",
         "title": "Cabeceras renovadas",
         "changes": [
             {
@@ -14,7 +14,7 @@
             },
             {
                 "type": "feat",
-                "text": "Nuevo apartado «Preferencias» en Mi cuenta. Personaliza la cabecera viendo los cambios al momento: con ola o sin ella, velocidad, paleta de colores y, en «Avanzado», intensidad, líneas, amplitud y apertura. También puedes elegir ahí el tema claro, oscuro o automático."
+                "text": "Nuevo apartado «Preferencias» en Mi cuenta. Personaliza la cabecera viendo los cambios al momento: con ola o sin ella, velocidad, paleta de colores y, en «Avanzado», intensidad, líneas, amplitud y apertura. También puedes elegir ahí el tema claro, oscuro o automático. Llegas a Perfil y a Preferencias directamente desde el menú de tu nombre, arriba a la derecha."
             }
         ]
     },

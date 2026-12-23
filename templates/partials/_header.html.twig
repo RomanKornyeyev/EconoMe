@@ -96,11 +96,19 @@
 									</span>
 								</button>
 								<ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+									{# Mi cuenta: los mismos iconos que sus pestañas (profile/_header.html.twig) #}
+									<li><h6 class="dropdown-header">Mi cuenta</h6></li>
 									<li>
 										<a class="dropdown-item" href="{{ path('app_profile_index') }}">
-											<i class="fa-solid fa-gear me-2"></i>Cuenta
+											<i class="fa-solid fa-user me-2"></i>Perfil
 										</a>
 									</li>
+									<li>
+										<a class="dropdown-item" href="{{ path('app_profile_preferences') }}">
+											<i class="fa-solid fa-sliders me-2"></i>Preferencias
+										</a>
+									</li>
+									<li><hr class="dropdown-divider"></li>
 									<li>
 										<a class="dropdown-item position-relative" href="{{ path('app_friends_index') }}">
 											<i class="fa-solid fa-users me-2"></i>Amigos

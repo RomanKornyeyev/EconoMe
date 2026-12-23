@@ -266,6 +266,20 @@ class ProfileController extends AbstractController
     }
 
     /**
+     * Mi cuenta > Preferencias: cabecera con ola y tema. Pestaña hermana de
+     * Perfil (profile/_header.html.twig).
+     */
+    #[Route('/preferencias', name: 'app_profile_preferences', methods: ['GET'])]
+    public function preferences(): Response
+    {
+        if (!$this->getUser() instanceof User) {
+            throw $this->createAccessDeniedException('Debes iniciar sesión para acceder a tu perfil.');
+        }
+
+        return $this->render('profile/preferences.html.twig');
+    }
+
+    /**
      * Guarda la personalización de la cabecera con ola (Mi cuenta >
      * Preferencias). Llega tal cual del formulario: la entidad descarta lo
      * desconocido, ajusta a rango y no guarda lo que coincide con el valor por
@@ -281,7 +295,7 @@ class ProfileController extends AbstractController
 
         if (!$this->isCsrfTokenValid('banner_preferences', $request->request->get('_token'))) {
             $this->addFlash('danger', 'La sesión ha caducado. Vuelve a intentarlo.');
-            return $this->redirectToRoute('app_profile_index', ['tab' => 'preferencias']);
+            return $this->redirectToRoute('app_profile_preferences');
         }
 
         $settings = $user->getSettings();
@@ -296,7 +310,7 @@ class ProfileController extends AbstractController
         $em->flush();
 
         $this->addFlash('success', 'Cabecera guardada.');
-        return $this->redirectToRoute('app_profile_index', ['tab' => 'preferencias']);
+        return $this->redirectToRoute('app_profile_preferences');
     }
 
     #[Route('/email', name: 'app_profile_email', methods: ['GET', 'POST'])]

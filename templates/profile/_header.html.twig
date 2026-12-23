@@ -1,0 +1,38 @@
+{#
+    Cabecera de Mi cuenta con las pestañas Perfil / Preferencias, compartida
+    por las dos vistas (cada pestaña es su propia página, como en
+    transaction/_tabs.html.twig).
+
+    El saludo sustituye al título visible «Mi cuenta»: el lector de pantalla lo
+    sigue oyendo en el propio h1.
+
+    Variables:
+    - active: 'profile' | 'preferences'
+#}
+{% embed 'components/_wave_header.html.twig' with {
+	title: 'Mi cuenta',
+	subtitle: 'Gestiona tus datos, seguridad y preferencias.',
+	seed: 'mi-cuenta',
+	name: app.user.name,
+} only %}
+	{% block heading %}
+		<h1 class="wave-header__title">
+			<span class="visually-hidden">Mi cuenta: </span>Hola, <span class="wave-header__highlight">{{ name }}</span>
+		</h1>
+	{% endblock %}
+{% endembed %}
+
+<ul class="nav nav-tabs mb-3">
+	{% for tab in [
+		{key: 'profile', route: 'app_profile_index', label: 'Perfil', icon: 'fa-user'},
+		{key: 'preferences', route: 'app_profile_preferences', label: 'Preferencias', icon: 'fa-sliders'},
+	] %}
+		<li class="nav-item">
+			<a class="nav-link{{ active == tab.key ? ' active' : '' }}"
+			   {% if active == tab.key %}aria-current="page"{% endif %}
+			   href="{{ path(tab.route) }}">
+				<i class="fa-solid {{ tab.icon }} me-2" aria-hidden="true"></i>{{ tab.label }}
+			</a>
+		</li>
+	{% endfor %}
+</ul>

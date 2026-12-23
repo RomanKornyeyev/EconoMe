@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Preferencias
+{% endblock %}
+
+{% block content %}
+	{{ include('profile/_header.html.twig', {active: 'preferences'}) }}
+	{{ include('profile/_preferences.html.twig', {settings: app.user.settings}) }}
+{% endblock %}

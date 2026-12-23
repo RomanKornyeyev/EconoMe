@@ -5,42 +5,7 @@
 
 {% block content %}
 
-		{# Cabecera con ola. El saludo sustituye al título visible «Mi cuenta»: el
-		   lector de pantalla lo sigue oyendo en el propio h1. #}
-		{% embed 'components/_wave_header.html.twig' with {
-			title: 'Mi cuenta',
-			subtitle: 'Gestiona tus datos, seguridad y correo electrónico.',
-			seed: 'mi-cuenta',
-			name: app.user.name,
-		} only %}
-			{% block heading %}
-				<h1 class="wave-header__title">
-					<span class="visually-hidden">Mi cuenta: </span>Hola, <span class="wave-header__highlight">{{ name }}</span>
-				</h1>
-			{% endblock %}
-		{% endembed %}
-
-		{# Pestañas Perfil / Preferencias (tabs_controller.js). La activa la pinta
-		   ya el servidor según ?tab=, así no salta al cargar. #}
-		{% set activeTab = app.request.query.get('tab') == 'preferencias' ? 'preferencias' : 'perfil' %}
-		<div data-controller="tabs">
-		<ul class="nav nav-tabs mb-3" role="tablist">
-			{% for tab in [
-				{name: 'perfil', label: 'Perfil', icon: 'fa-user'},
-				{name: 'preferencias', label: 'Preferencias', icon: 'fa-sliders'},
-			] %}
-				{% set isActive = tab.name == activeTab %}
-				<li class="nav-item" role="presentation">
-					<button type="button" class="nav-link {{ isActive ? 'active' }}" id="tab-{{ tab.name }}" role="tab"
-						aria-controls="panel-{{ tab.name }}" aria-selected="{{ isActive ? 'true' : 'false' }}" tabindex="{{ isActive ? 0 : -1 }}"
-						data-tabs-target="tab" data-tabs-name-param="{{ tab.name }}" data-action="tabs#select keydown->tabs#key">
-						<i class="fa-solid {{ tab.icon }} me-1" aria-hidden="true"></i>{{ tab.label }}
-					</button>
-				</li>
-			{% endfor %}
-		</ul>
-
-		<div id="panel-perfil" role="tabpanel" aria-labelledby="tab-perfil" data-tabs-target="panel" data-tab-name="perfil" {{ activeTab != 'perfil' ? 'hidden' }}>
+		{{ include('profile/_header.html.twig', {active: 'profile'}) }}
 
 		{# Estado de cuenta / avisos #}
 		{% if profile.hasPendingEmail %}
@@ -231,13 +196,6 @@
 		</div>
 
 		</div>
-
-		</div>{# /panel-perfil #}
-
-		<div id="panel-preferencias" role="tabpanel" aria-labelledby="tab-preferencias" data-tabs-target="panel" data-tab-name="preferencias" {{ activeTab != 'preferencias' ? 'hidden' }}>
-			{{ include('profile/_preferences.html.twig', {settings: app.user.settings}) }}
-		</div>
-		</div>{# /tabs #}
 
 	<script>
 		(function () {

@@ -77,9 +77,12 @@ al pasar por encima. El botón redondo con «?» desapareció, y con él la regl
 
 ### Preferencias de la cabecera
 
-Mi cuenta se divide en dos pestañas, Perfil y Preferencias (`tabs_controller.js`).
-La activa la pinta el servidor según `?tab=`, y el controlador reescribe ese
-parámetro al cambiar de pestaña, así recargar deja la misma abierta.
+Mi cuenta tiene dos pestañas, y cada una es su propia página: Perfil en
+`/perfil/` (`app_profile_index`) y Preferencias en `/perfil/preferencias`
+(`app_profile_preferences`). La cabecera con ola y las pestañas (enlaces, como
+en Movimientos / Recurrentes) van en `profile/_header.html.twig`, compartido por
+las dos. Guardar la cabecera es un POST a `app_profile_banner` que vuelve a
+Preferencias.
 
 - **Datos:** columna JSON `user_settings.banner_preferences`, solo con lo que el
   usuario ha cambiado (`[]` = todo por defecto). Valores por defecto, rangos y
