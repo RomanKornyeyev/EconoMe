@@ -5,6 +5,9 @@ html{
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
+  /* minmax(0, …): un contenido ancho no ensancha la página entera, que en móvil
+     descolocaría también lo que va fijo (la barra inferior) */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows:
     auto
     /*header*/
@@ -26,6 +29,216 @@ html{
 /* NAVBAR */
 .bd-navbar {
   padding: .65rem 0;
+}
+
+.bd-navbar__avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+  object-fit: cover;
+}
+
+/* Aviso de solicitudes de amistad, en la esquina del botón de perfil */
+.bd-navbar__pending {
+  top: 0;
+  left: 100%;
+}
+
+/* Por debajo de lg, tema y perfil son dos botones de solo icono, de 44 px */
+@media (max-width: 991.98px) {
+  .bd-navbar {
+    padding: .5rem 0;
+  }
+
+  .bd-navbar__toggle {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .bd-navbar__toggle::after {
+    display: none;
+  }
+
+  #userDropdown {
+    padding: 0;
+  }
+
+  /* Como el avatar: sin borde ni relleno, y el borde solo al pulsarlo */
+  #bd-theme {
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--bs-primary);
+    --bs-btn-hover-bg: transparent;
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-color: var(--bs-primary);
+    --bs-btn-active-bg: transparent;
+    --bs-btn-active-border-color: var(--bs-body-color);
+  }
+
+  .bd-navbar__avatar {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  /* Pegado al avatar, no a la esquina del botón, que es más grande */
+  .bd-navbar__pending {
+    top: .625rem;
+    left: calc(100% - .625rem);
+  }
+}
+
+/* Login y Registro, con el título y el tema, en pantallas de 320 px */
+@media (max-width: 359.98px) {
+  .bd-navbar__guest .btn {
+    --bs-btn-padding-x: .4rem;
+    --bs-btn-font-size: .875rem;
+  }
+}
+
+/* ---- Barra inferior de vistas (por debajo de lg) ---- */
+/* Ver README.dev.md, v1.9.1. Lo que vaya fijo abajo o necesite dejarle sitio
+   usa --bottom-nav-space, que vale 0 cuando no hay barra. */
+:root {
+  --bottom-nav-space: 0px;
+}
+
+@media (max-width: 991.98px) {
+  .has-bottom-nav {
+    --bottom-nav-height: 3.5rem;
+    --bottom-nav-offset: calc(.5rem + env(safe-area-inset-bottom, 0px));
+    --bottom-nav-space: calc(var(--bottom-nav-height) + var(--bottom-nav-offset));
+    /* Que ni un ancla ni el foco del teclado acaben detrás de la barra */
+    scroll-padding-bottom: calc(var(--bottom-nav-space) + .5rem);
+  }
+
+  .has-bottom-nav .global-container {
+    padding-bottom: var(--bottom-nav-space);
+  }
+}
+
+.bottom-nav {
+  position: fixed;
+  bottom: var(--bottom-nav-offset);
+  left: .75rem;
+  right: .75rem;
+  /* Por delante de los desplegables de la página (1000) y por detrás de los de
+     la barra superior (1020), del botón flotante y de los modales. */
+  z-index: 1010;
+  max-width: 36rem;
+  height: var(--bottom-nav-height);
+  margin-inline: auto;
+  container: bottom-nav / inline-size;
+}
+
+.bottom-nav__list {
+  display: flex;
+  height: 100%;
+  margin: 0;
+  padding: .25rem;
+  list-style: none;
+  background-color: rgba(var(--bs-tertiary-bg-rgb), .92);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 50rem;
+  box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .2);
+}
+
+/* Cada enlace ocupa según su texto: «Cuentas» cede sitio a «Presupuestos» */
+.bottom-nav__item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bottom-nav__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  height: 100%;
+  padding: 0 .25rem;
+  /* Se ajusta al ancho de la barra para que quepan las cinco etiquetas */
+  font-size: clamp(.5625rem, 2.9cqi, .75rem);
+  line-height: 1.2;
+  color: var(--bs-secondary-color);
+  text-decoration: none;
+  border-radius: 50rem;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bottom-nav__link:active {
+  color: var(--bs-body-color);
+}
+
+.bottom-nav__link:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 1px;
+}
+
+.bottom-nav__link.active {
+  color: #fff;
+  font-weight: 600;
+  background-color: var(--bs-primary);
+}
+
+@media (hover: hover) {
+  .bottom-nav__link:not(.active):hover {
+    color: var(--bs-body-color);
+    background-color: var(--bs-secondary-bg);
+  }
+}
+
+.bottom-nav__icon {
+  position: relative;
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.bottom-nav__badge {
+  position: absolute;
+  top: -.4rem;
+  left: calc(100% - .4rem);
+  padding: .2em .45em;
+  font-size: .625rem;
+}
+
+.bottom-nav__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sin sitio para las etiquetas (pantalla diminuta o letra muy ampliada): solo
+   iconos. La etiqueta se oculta a la vista, no a los lectores de pantalla. */
+@container bottom-nav (max-width: 16.5rem) {
+  .bottom-nav__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+}
+
+/* Móvil apaisado: hay poco alto, así que la barra es más baja y pone el icono
+   al lado de la etiqueta. */
+@media (max-width: 991.98px) and (max-height: 480px) and (orientation: landscape) {
+  .has-bottom-nav {
+    --bottom-nav-height: 3rem;
+  }
+
+  .bottom-nav {
+    max-width: 44rem;
+  }
+
+  .bottom-nav__link {
+    flex-direction: row;
+    gap: .7rem;
+  }
+
+  .bottom-nav__icon {
+    font-size: 1rem;
+  }
 }
 
 /* <button> que se lee como un enlace dentro de un texto: hereda letra y línea
@@ -564,6 +777,10 @@ html{
 
 /* ---- Botón flotante de nuevo movimiento ---- */
 .dash-fab {
+    position: fixed;
+    right: 1rem;
+    /* Encima de la barra inferior de vistas, si la hay */
+    bottom: calc(var(--bottom-nav-space) + 1rem);
     width: 56px;
     height: 56px;
     font-size: 1.25rem;

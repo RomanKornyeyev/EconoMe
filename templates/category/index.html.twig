@@ -251,7 +251,7 @@
 {% if canEdit %}
     {# Botón flotante de «Nueva categoría»: sustituye en móvil al de la
        cabecera. Lleva su mismo paso del tour; el tour ignora el oculto. #}
-    <button type="button" class="dash-fab btn btn-primary rounded-circle shadow position-fixed bottom-0 end-0 m-3 d-md-none"
+    <button type="button" class="dash-fab btn btn-primary rounded-circle shadow d-md-none"
             aria-label="{{ isTemplateView ? 'Nueva categoría (plantilla)' : 'Nueva categoría' }}"
             data-action="category-modal#form"
             data-category-modal-url-param="{{ createUrl }}"

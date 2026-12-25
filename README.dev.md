@@ -6,7 +6,39 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
-## v1.9.1 — Ajustes de la cabecera más sencillos
+## v1.9.1 — Nueva navegación en móvil y ajustes de la cabecera
+
+### Barra inferior en móvil
+
+Por debajo de `lg` (992 px) ya no hay menú lateral: arriba quedan título, tema y
+perfil, y los enlaces a las vistas van en una barra fija abajo (`.bottom-nav`).
+Sin sesión no hay barra; arriba salen Login y Registro. Escritorio no cambia.
+
+- Los enlaces se definen una sola vez, en `partials/_nav_links.html.twig`, que
+  pinta las dos variantes (`top` y `bottom`). Una vista nueva se añade ahí.
+- `<html class="has-bottom-nav">` (con sesión) activa `--bottom-nav-space`, el
+  hueco que ocupa la barra. Lo usan el relleno del final de la página, el
+  `scroll-padding-bottom` (anclas y foco de teclado) y `.dash-fab`. **Cualquier
+  cosa nueva fija abajo tiene que sumarlo**; sin barra vale 0.
+- `.dash-fab` lleva ya su propia posición; antes cada plantilla repetía
+  `position-fixed bottom-0 end-0 m-3`, que con `!important` no dejaba moverlo.
+- Capas: desplegables de la página (1000) < barra (1010) < barra superior (1020)
+  < `.dash-fab` (1030) < paneles y modales.
+- La letra se ajusta al ancho de la barra (`cqi`), así que las cinco etiquetas
+  caben desde 320 px; con menos sitio (plegables cerrados, letra muy ampliada)
+  quedan solo los iconos. En móvil apaisado es más baja, con el icono al lado del texto.
+
+**Sigue sin `viewport-fit=cover`** (ver v1.8.0): iOS ya coloca lo fijo por encima
+de la barra de inicio, y con `cover` hay un fallo de WebKit con lo fijo abajo en
+apps instaladas (https://bugs.webkit.org/show_bug.cgi?id=254868). La barra suma
+`env(safe-area-inset-bottom)` en `bottom`, no en `padding`, como pide Chrome para
+Android de borde a borde; donde no aplica, vale 0.
+
+**Lo fijo se coloca respecto al viewport, y un contenido que se sale lo
+ensancha** en móvil. Por eso `.global-container` lleva
+`grid-template-columns: minmax(0, 1fr)`, y la portada recorta ahí sus halos (el
+`overflow-x: clip` de `html` no bastaba). Si la barra aparece descentrada en una
+vista, buscar qué elemento es más ancho que la pantalla.
 
 ### Apariencia: menos controles
 

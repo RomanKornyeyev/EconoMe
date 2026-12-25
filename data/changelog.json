@@ -2,8 +2,12 @@
     {
         "version": "v1.9.1",
         "date": "2026-12-25",
-        "title": "Ajustes de la cabecera más sencillos",
+        "title": "Nueva navegación en móvil y ajustes de la cabecera",
         "changes": [
+            {
+                "type": "improvement",
+                "text": "En el móvil, las secciones están ahora siempre a mano en una barra inferior: Dashboard, Movimientos, Cuentas, Categorías y Presupuestos. Arriba quedan solo el tema y tu perfil, y desaparece el menú lateral."
+            },
             {
                 "type": "improvement",
                 "text": "En Apariencia, «Apertura» pasa a los ajustes principales de la onda, junto a la velocidad, y «Avanzado» se queda solo con «Líneas». Se retiran «Intensidad» y «Amplitud»."

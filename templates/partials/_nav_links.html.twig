@@ -1,0 +1,44 @@
+{#
+    Enlaces a las vistas, en sus dos sitios (partials/_header.html.twig):
+      - variant 'top':    navbar de escritorio, solo texto.
+      - variant 'bottom': barra inferior de móvil, icono y etiqueta.
+    Una vista nueva se añade aquí y sale en las dos.
+
+    Parámetros: variant, accountInvites (invitaciones a cuentas sin responder).
+    Recurrentes no tiene enlace propio: va dentro de Movimientos.
+#}
+{% set currentRoute = app.request.attributes.get('_route') ?? '' %}
+{% set links = [
+    {route: 'dashboard',         prefixes: ['dashboard'],                  label: 'Dashboard',    icon: 'fa-chart-line'},
+    {route: 'transaction_index', prefixes: ['transaction_', 'recurring_'], label: 'Movimientos',  icon: 'fa-arrow-right-arrow-left'},
+    {route: 'account_index',     prefixes: ['account_'],                   label: 'Cuentas',      icon: 'fa-wallet', badge: accountInvites},
+    {route: 'category_index',    prefixes: ['category_'],                  label: 'Categorías',   icon: 'fa-tags'},
+    {route: 'budget_index',      prefixes: ['budget_'],                    label: 'Presupuestos', icon: 'fa-bullseye'},
+] %}
+
+{% for link in links %}
+    {% set isActive = link.prefixes|filter(prefix => currentRoute starts with prefix)|length > 0 %}
+    {% set badge = link.badge ?? 0 %}
+    {% if variant == 'bottom' %}
+        <li class="bottom-nav__item">
+            <a class="bottom-nav__link{{ isActive ? ' active' }}" href="{{ path(link.route) }}"{{ isActive ? ' aria-current="page"' }}>
+                <span class="bottom-nav__icon">
+                    <i class="fa-solid {{ link.icon }}" aria-hidden="true"></i>
+                    {% if badge > 0 %}
+                        <span class="bottom-nav__badge badge rounded-pill bg-success">{{ badge }}<span class="visually-hidden"> pendientes</span></span>
+                    {% endif %}
+                </span>
+                <span class="bottom-nav__label">{{ link.label }}</span>
+            </a>
+        </li>
+    {% else %}
+        <li class="nav-item">
+            <a class="nav-link py-2 px-2{{ isActive ? ' active' }}" href="{{ path(link.route) }}"{{ isActive ? ' aria-current="page"' }}>
+                {{ link.label }}
+                {% if badge > 0 %}
+                    <span class="badge rounded-pill bg-success ms-1">{{ badge }}</span>
+                {% endif %}
+            </a>
+        </li>
+    {% endif %}
+{% endfor %}

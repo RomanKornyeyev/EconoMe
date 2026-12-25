@@ -14,6 +14,11 @@
 		html {
 			overflow-x: clip;
 		}
+		/* Los halos también se salen, y en móvil el clip de html no evita que ensanchen
+		   el viewport (y con él la barra inferior, que es fija). */
+		.global-container {
+			overflow-x: clip;
+		}
 		.landing-page .hero {
 			position: relative;
 			padding-bottom: 2rem;

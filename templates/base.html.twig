@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="es" data-bs-theme="light">
+{# has-bottom-nav: reserva abajo el hueco de la barra de móvil (general.css). #}
+<html lang="es" data-bs-theme="light"{{ is_granted('IS_AUTHENTICATED_REMEMBERED') ? ' class="has-bottom-nav"' }}>
 	<head>
 		{# META #}
 		<meta charset="UTF-8">
