@@ -9,7 +9,7 @@
 	<header class="navbar navbar-expand bd-navbar sticky-top border-bottom mb-4 py-lg-3">
 		<nav class="container-xxl bd-gutter flex-nowrap" aria-label="Barra superior">
 
-			<a class="navbar-brand p-0 me-2" href="/">{{ app_name }}</a>
+			<a class="navbar-brand p-0 me-2 me-lg-3" href="/">{{ app_name }}</a>
 
 			{% if isLogged %}
 				<ul class="navbar-nav bd-navbar-nav d-none d-lg-flex">
@@ -17,63 +17,7 @@
 				</ul>
 			{% endif %}
 
-			{# En móvil el orden es tema | perfil; en escritorio, perfil | tema. #}
 			<ul class="navbar-nav ms-auto">
-				{% if isLogged %}
-					{% set pendingCount = pending_friend_requests_count() %}
-					{# Si el usuario está autenticado, mostramos desplegable con avatar y nombre #}
-					<li class="nav-item dropdown order-3 order-lg-1">
-						<button class="bd-navbar__toggle btn dropdown-toggle d-flex align-items-center gap-2 position-relative" id="userDropdown" type="button" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static">
-							<img src="{{ asset(app.user.profilePhoto) }}" alt="Mi cuenta" class="bd-navbar__avatar rounded-circle">
-							<span class="d-none d-lg-inline">{{ app.user.name }}</span>
-							<span data-pending-badge
-								  class="bd-navbar__pending position-absolute translate-middle p-1 bg-success border border-2 border-success rounded-circle{% if pendingCount == 0 %} d-none{% endif %}">
-								<span class="visually-hidden">Solicitudes pendientes</span>
-							</span>
-						</button>
-						<ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
-							{# Mi cuenta: los mismos iconos que sus pestañas (profile/_header.html.twig) #}
-							<li><h6 class="dropdown-header">Mi cuenta</h6></li>
-							<li>
-								<a class="dropdown-item" href="{{ path('app_profile_index') }}">
-									<i class="fa-solid fa-user me-2"></i>Perfil
-								</a>
-							</li>
-							<li>
-								<a class="dropdown-item" href="{{ path('app_profile_appearance') }}">
-									<i class="fa-solid fa-paintbrush me-2"></i>Apariencia
-								</a>
-							</li>
-							<li><hr class="dropdown-divider"></li>
-							<li>
-								<a class="dropdown-item position-relative" href="{{ path('app_friends_index') }}">
-									<i class="fa-solid fa-users me-2"></i>Amigos
-									<span data-pending-badge
-										  class="position-absolute top-50 end-0 translate-middle-y me-2 p-1 bg-success border border-2 border-success rounded-circle{% if pendingCount == 0 %} d-none{% endif %}">
-										<span class="visually-hidden">Solicitudes pendientes</span>
-									</span>
-								</a>
-							</li>
-							<li><hr class="dropdown-divider"></li>
-							<li>
-								<a class="dropdown-item text-danger" href="{{ path('app_logout') }}">
-									<i class="fa-solid fa-right-from-bracket me-2"></i>Logout
-								</a>
-							</li>
-						</ul>
-					</li>
-				{% else %}
-					{# Si no está autenticado, mostramos Login y Registro #}
-					<li class="bd-navbar__guest nav-item d-flex align-items-center gap-1 order-3 order-lg-1">
-						<a class="btn btn-outline-primary" href="{{ path('app_login') }}">Login</a>
-						<a class="btn btn-primary" href="{{ path('app_register') }}">Registro</a>
-					</li>
-				{% endif %}
-
-				<li class="nav-item order-2 py-1" aria-hidden="true">
-					<div class="vr h-100 mx-2 mx-lg-3"></div>
-				</li>
-
 				<svg xmlns="http://www.w3.org/2000/svg" class="d-none">
 					<symbol id="check2" viewbox="0 0 16 16">
 						<path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"/>
@@ -90,7 +34,7 @@
 					</symbol>
 				</svg>
 
-				<li class="nav-item dropdown order-1 order-lg-3">
+				<li class="nav-item dropdown">
 					<button class="bd-navbar__toggle btn btn-outline-primary dropdown-toggle d-flex align-items-center justify-content-center" id="bd-theme" type="button" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Toggle theme (auto)">
 						<svg class="bi my-1 theme-icon-active" width="1em" height="1em">
 							<use href="#circle-half"></use>
@@ -133,6 +77,61 @@
 						</li>
 					</ul>
 				</li>
+
+				<li class="nav-item py-1" aria-hidden="true">
+					<div class="vr h-100 mx-2 mx-lg-3"></div>
+				</li>
+
+				{% if isLogged %}
+					{% set pendingCount = pending_friend_requests_count() %}
+					{# Si el usuario está autenticado, mostramos desplegable con avatar y nombre #}
+					<li class="nav-item dropdown">
+						<button class="bd-navbar__toggle btn dropdown-toggle d-flex align-items-center gap-2 position-relative" id="userDropdown" type="button" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static">
+							<img src="{{ asset(app.user.profilePhoto) }}" alt="Mi cuenta" class="bd-navbar__avatar rounded-circle">
+							<span class="bd-navbar__name d-none d-lg-inline-block text-truncate">{{ app.user.name }}</span>
+							<span data-pending-badge
+								  class="bd-navbar__pending position-absolute translate-middle p-1 bg-success border border-2 border-success rounded-circle{% if pendingCount == 0 %} d-none{% endif %}">
+								<span class="visually-hidden">Solicitudes pendientes</span>
+							</span>
+						</button>
+						<ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+							{# Mi cuenta: los mismos iconos que sus pestañas (profile/_header.html.twig) #}
+							<li><h6 class="dropdown-header">Mi cuenta</h6></li>
+							<li>
+								<a class="dropdown-item" href="{{ path('app_profile_index') }}">
+									<i class="fa-solid fa-user me-2"></i>Perfil
+								</a>
+							</li>
+							<li>
+								<a class="dropdown-item" href="{{ path('app_profile_appearance') }}">
+									<i class="fa-solid fa-paintbrush me-2"></i>Apariencia
+								</a>
+							</li>
+							<li><hr class="dropdown-divider"></li>
+							<li>
+								<a class="dropdown-item position-relative" href="{{ path('app_friends_index') }}">
+									<i class="fa-solid fa-users me-2"></i>Amigos
+									<span data-pending-badge
+										  class="position-absolute top-50 end-0 translate-middle-y me-2 p-1 bg-success border border-2 border-success rounded-circle{% if pendingCount == 0 %} d-none{% endif %}">
+										<span class="visually-hidden">Solicitudes pendientes</span>
+									</span>
+								</a>
+							</li>
+							<li><hr class="dropdown-divider"></li>
+							<li>
+								<a class="dropdown-item text-danger" href="{{ path('app_logout') }}">
+									<i class="fa-solid fa-right-from-bracket me-2"></i>Logout
+								</a>
+							</li>
+						</ul>
+					</li>
+				{% else %}
+					{# Si no está autenticado, mostramos Login y Registro #}
+					<li class="bd-navbar__guest nav-item d-flex align-items-center gap-1">
+						<a class="btn btn-outline-primary" href="{{ path('app_login') }}">Login</a>
+						<a class="btn btn-primary" href="{{ path('app_register') }}">Registro</a>
+					</li>
+				{% endif %}
 			</ul>
 		</nav>
 	</header>

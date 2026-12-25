@@ -43,6 +43,32 @@ html{
   left: 100%;
 }
 
+/* Un nombre largo se recorta en vez de partir la barra en dos líneas */
+.bd-navbar__name {
+  max-width: 6.5rem;
+}
+
+@media (min-width: 1200px) {
+  .bd-navbar__name {
+    max-width: 14rem;
+  }
+}
+
+/* Tema: solo el icono, como el botón de perfil. El borde sale al pulsarlo. */
+#bd-theme {
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--bs-primary);
+  --bs-btn-hover-bg: transparent;
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--bs-primary);
+  --bs-btn-active-bg: transparent;
+  --bs-btn-active-border-color: var(--bs-body-color);
+}
+
+#bd-theme::after {
+  display: none;
+}
+
 /* Por debajo de lg, tema y perfil son dos botones de solo icono, de 44 px */
 @media (max-width: 991.98px) {
   .bd-navbar {
@@ -63,17 +89,6 @@ html{
     padding: 0;
   }
 
-  /* Como el avatar: sin borde ni relleno, y el borde solo al pulsarlo */
-  #bd-theme {
-    --bs-btn-border-color: transparent;
-    --bs-btn-hover-color: var(--bs-primary);
-    --bs-btn-hover-bg: transparent;
-    --bs-btn-hover-border-color: transparent;
-    --bs-btn-active-color: var(--bs-primary);
-    --bs-btn-active-bg: transparent;
-    --bs-btn-active-border-color: var(--bs-body-color);
-  }
-
   .bd-navbar__avatar {
     width: 2rem;
     height: 2rem;
@@ -83,6 +98,24 @@ html{
   .bd-navbar__pending {
     top: .625rem;
     left: calc(100% - .625rem);
+  }
+}
+
+/* Escritorio: título en negrita y la vista actual marcada como en la barra
+   inferior de móvil */
+@media (min-width: 992px) {
+  .bd-navbar .navbar-brand {
+    font-weight: 700;
+  }
+
+  .bd-navbar-nav {
+    --bs-navbar-nav-link-padding-x: .75rem;
+  }
+
+  .bd-navbar-nav .nav-link.active {
+    color: #fff;
+    background-color: var(--bs-primary);
+    border-radius: var(--bs-border-radius);
   }
 }
 

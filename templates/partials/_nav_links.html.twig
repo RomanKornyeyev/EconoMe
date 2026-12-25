@@ -33,7 +33,7 @@
         </li>
     {% else %}
         <li class="nav-item">
-            <a class="nav-link py-2 px-2{{ isActive ? ' active' }}" href="{{ path(link.route) }}"{{ isActive ? ' aria-current="page"' }}>
+            <a class="nav-link py-2{{ isActive ? ' active' }}" href="{{ path(link.route) }}"{{ isActive ? ' aria-current="page"' }}>
                 {{ link.label }}
                 {% if badge > 0 %}
                     <span class="badge rounded-pill bg-success ms-1">{{ badge }}</span>

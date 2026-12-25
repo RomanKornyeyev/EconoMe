@@ -12,7 +12,8 @@ Formato changelog: lo más reciente arriba.
 
 Por debajo de `lg` (992 px) ya no hay menú lateral: arriba quedan título, tema y
 perfil, y los enlaces a las vistas van en una barra fija abajo (`.bottom-nav`).
-Sin sesión no hay barra; arriba salen Login y Registro. Escritorio no cambia.
+Sin sesión no hay barra; arriba salen Login y Registro. En escritorio los
+enlaces siguen arriba, con la vista actual marcada igual que en la barra.
 
 - Los enlaces se definen una sola vez, en `partials/_nav_links.html.twig`, que
   pinta las dos variantes (`top` y `bottom`). Una vista nueva se añade ahí.
