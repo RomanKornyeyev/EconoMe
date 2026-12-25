@@ -6,11 +6,11 @@
         "changes": [
             {
                 "type": "improvement",
-                "text": "En el móvil, las secciones están ahora siempre a mano en una barra inferior: Dashboard, Movimientos, Cuentas, Categorías y Presupuestos. Arriba quedan solo el tema y tu perfil, y desaparece el menú lateral."
+                "text": "Navegación renovada. En el móvil, las secciones pasan a una barra inferior siempre a mano, en lugar del menú lateral. En el ordenador, la barra superior resalta la sección en la que estás."
             },
             {
                 "type": "improvement",
-                "text": "En Apariencia, «Apertura» pasa a los ajustes principales de la onda, junto a la velocidad, y «Avanzado» se queda solo con «Líneas». Se retiran «Intensidad» y «Amplitud»."
+                "text": "En Apariencia, «Apertura» pasa a los ajustes principales de la onda, junto a la velocidad, y «Avanzado» se queda solo con «Líneas». Se retiran «Intensidad» y «Amplitud» para simplificar la experiencia."
             }
         ]
     },
