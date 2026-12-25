@@ -1,5 +1,16 @@
 [
     {
+        "version": "v1.9.1",
+        "date": "2026-12-25",
+        "title": "Ajustes de la cabecera más sencillos",
+        "changes": [
+            {
+                "type": "improvement",
+                "text": "En Apariencia, «Apertura» pasa a los ajustes principales de la onda, junto a la velocidad, y «Avanzado» se queda solo con «Líneas». Se retiran «Intensidad» y «Amplitud»."
+            }
+        ]
+    },
+    {
         "version": "v1.9.0",
         "date": "2026-12-23",
         "title": "Cabeceras renovadas, preferencias y otras mejoras",

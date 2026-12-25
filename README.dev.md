@@ -6,6 +6,27 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
+## v1.9.1 — Ajustes de la cabecera más sencillos
+
+### Apariencia: menos controles
+
+«Apertura» sale de «Avanzado» y va en los ajustes principales, detrás de
+«Velocidad»; en «Avanzado» queda solo «Líneas». «Intensidad» (`alpha`) y
+«Amplitud» (`amplitude`) no se usaban y sus controles están **comentados, no
+borrados**, en `profile/_appearance.html.twig`. Todo lo demás sigue igual: las
+claves en `UserSettings::BANNER_*`, sus opciones en `options` y los values del
+controlador de la ola.
+
+- Al no enviarse, guardar el formulario descarta un `alpha` o `amplitude` que
+  hubiera guardado de antes (el setter reemplaza el array entero). Hasta ese
+  guardado, la cabecera los sigue aplicando: `getResolvedBannerPreferences()` no
+  sabe qué controles se ven.
+- La vista previa usa el valor por defecto para lo que no está en el formulario
+  (`read()` en `banner_preferences_controller.js`), que es justo lo que quedará
+  al guardar.
+- Para recuperarlos: descomentar el bloque y volver a poner sus claves en
+  `advancedOpen`.
+
 ## v1.9.0 — Cabeceras renovadas
 
 ### Cabecera con ola

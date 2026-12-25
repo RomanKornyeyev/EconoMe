@@ -25,7 +25,7 @@
 	spread:    [[0, 'Fina'], [1, 'Normal'], [1.5, 'Abierta']],
 } %}
 {# Avanzado sale abierto si el usuario ya tocó alguno de sus ajustes #}
-{% set advancedOpen = saved|keys|filter(k => k in ['alpha', 'lines', 'amplitude', 'spread'])|length > 0 %}
+{% set advancedOpen = saved|keys|filter(k => k in ['lines'])|length > 0 %}
 
 {# Control segmentado: radios ocultos (btn-check) con sus etiquetas en fila.
    Se marca la opción más cercana a lo guardado, así un valor que no coincide
@@ -107,6 +107,9 @@
 					{{ _self.segmented('speed', 'Velocidad', options.speed, banner.speed) }}
 				</div>
 				<div class="col-md-6 col-lg-4">
+					{{ _self.segmented('spread', 'Apertura', options.spread, banner.spread) }}
+				</div>
+				<div class="col-md-6 col-lg-4">
 					<fieldset>
 						<legend class="form-label small fw-semibold mb-2">
 							Paleta <span class="fw-normal text-body-secondary" data-banner-preferences-target="paletteLabel">{{ palettes[banner.palette] }}</span>
@@ -130,17 +133,18 @@
 			<div class="collapse {{ advancedOpen ? 'show' }}" id="banner-advanced">
 				<div class="row g-4 pt-3">
 					<div class="col-md-6 col-lg-4">
-						{{ _self.segmented('alpha', 'Intensidad', options.alpha, banner.alpha) }}
-					</div>
-					<div class="col-md-6 col-lg-4">
 						{{ _self.segmented('lines', 'Líneas', options.lines, banner.lines) }}
+					</div>
+					{# Intensidad y amplitud, ocultas desde v1.9.1: nadie las usaba. Siguen
+					   en la entidad y en el JS; para recuperarlas basta con descomentar
+					   esto y añadir sus claves a advancedOpen (ver README.dev.md, v1.9.1).
+					<div class="col-md-6 col-lg-4">
+						{{ _self.segmented('alpha', 'Intensidad', options.alpha, banner.alpha) }}
 					</div>
 					<div class="col-md-6 col-lg-4">
 						{{ _self.segmented('amplitude', 'Amplitud', options.amplitude, banner.amplitude) }}
 					</div>
-					<div class="col-md-6 col-lg-4">
-						{{ _self.segmented('spread', 'Apertura', options.spread, banner.spread) }}
-					</div>
+					#}
 				</div>
 			</div>
 		</div>
