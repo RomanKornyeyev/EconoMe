@@ -104,7 +104,8 @@ html{
 @media (max-width: 991.98px) {
   .has-bottom-nav {
     --bottom-nav-height: 3.5rem;
-    --bottom-nav-offset: calc(.5rem + env(safe-area-inset-bottom, 0px));
+    /* .75rem, como los lados de la barra y el hueco con .dash-fab */
+    --bottom-nav-offset: calc(.75rem + env(safe-area-inset-bottom, 0px));
     --bottom-nav-space: calc(var(--bottom-nav-height) + var(--bottom-nav-offset));
     /* Que ni un ancla ni el foco del teclado acaben detrás de la barra */
     scroll-padding-bottom: calc(var(--bottom-nav-space) + .5rem);
@@ -778,9 +779,9 @@ html{
 /* ---- Botón flotante de nuevo movimiento ---- */
 .dash-fab {
     position: fixed;
-    right: 1rem;
+    right: .75rem;
     /* Encima de la barra inferior de vistas, si la hay */
-    bottom: calc(var(--bottom-nav-space) + 1rem);
+    bottom: calc(var(--bottom-nav-space) + .75rem);
     width: 56px;
     height: 56px;
     font-size: 1.25rem;
