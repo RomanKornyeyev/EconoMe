@@ -54,17 +54,7 @@ html{
   }
 }
 
-/* Tema: solo el icono, como el botón de perfil. El borde sale al pulsarlo. */
-#bd-theme {
-  --bs-btn-border-color: transparent;
-  --bs-btn-hover-color: var(--bs-primary);
-  --bs-btn-hover-bg: transparent;
-  --bs-btn-hover-border-color: transparent;
-  --bs-btn-active-color: var(--bs-primary);
-  --bs-btn-active-bg: transparent;
-  --bs-btn-active-border-color: var(--bs-body-color);
-}
-
+/* Tema: solo el icono, sin la flecha del desplegable */
 #bd-theme::after {
   display: none;
 }
