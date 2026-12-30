@@ -210,3 +210,15 @@ EOF
 
 *Cron dispara según la hora del sistema, pero el comando calcula las fechas con la zona horaria de PHP CLI. Comprueba que coinciden con `timedatectl` y `php -i | grep date.timezone`.*
 
+## Licencia
+
+EconoMe es un proyecto de **código público** con licencia [PolyForm Noncommercial 1.0.0](LICENSE).
+
+- ✅ Puedes ver el código, instalarlo, modificarlo y compartirlo para fines no comerciales.
+- ❌ No puedes usarlo con fines comerciales: por ejemplo, venderlo, cobrar por ofrecerlo como servicio o usarlo en un negocio.
+- Si compartes una copia, modificada o no, incluye la licencia y el aviso de copyright.
+- 🤝 Los PRs son bienvenidos. Al enviar uno, aceptas las condiciones de [CONTRIBUTING.md](CONTRIBUTING.md): tu código sigue siendo tuyo, pero el autor de EconoMe puede usarlo también con fines comerciales.
+
+Esto es un resumen; lo que vale es el texto de [LICENSE](LICENSE).
+
+Las versiones hasta la v1.9.1 incluida se publicaron con licencia AGPL-3.0 y la conservan. Los componentes de terceros mantienen sus propias licencias.

@@ -1,5 +1,16 @@
 [
     {
+        "version": "v1.9.2",
+        "date": "2026-12-30",
+        "title": "Cambio de licencia",
+        "changes": [
+            {
+                "type": "info",
+                "text": "Cambio de licencia. Solo afecta a quien reutiliza el código. Si usas la app, para ti no cambia nada."
+            }
+        ]
+    },
+    {
         "version": "v1.9.1",
         "date": "2026-12-25",
         "title": "Nueva navegación en móvil y ajustes de la cabecera",

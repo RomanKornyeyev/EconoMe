@@ -6,6 +6,19 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
+## v1.9.2 — Cambio de licencia
+
+Hasta la v1.9.1 incluida rige la AGPL-3.0; desde esta versión, PolyForm
+Noncommercial 1.0.0. Quien tenga una versión anterior conserva la AGPL para ella.
+
+- `LICENSE` es el texto oficial sin cambios, precedido por la línea
+  `Required Notice:`. El prefijo no se toca: la licencia obliga a conservar las
+  líneas que empiezan así.
+- Los PRs se aceptan sin firmar nada: las condiciones están en
+  [CONTRIBUTING.md](CONTRIBUTING.md) y la plantilla de PR las enlaza.
+- Los componentes de terceros mantienen su licencia, también
+  `assets/js/color_mode.js` (Bootstrap, CC BY 3.0): no quitar su cabecera.
+
 ## v1.9.1 — Nueva navegación en móvil y ajustes de la cabecera
 
 ### Barra inferior en móvil
