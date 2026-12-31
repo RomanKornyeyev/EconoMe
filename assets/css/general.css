@@ -975,7 +975,10 @@ input.flatpickr-input.form-control[readonly] {
     min-height: calc(3.5rem + calc(var(--bs-border-width) * 2));
 }
 
-/* «−/+» encima del texto. Apagado mientras el segmento no está elegido; en el
+/* Signo «−/+» (.amount-type-sign): sin uso desde la v1.9.4, comentado en
+   partials/_amount_type.html.twig; se conserva por si se recupera.
+
+   «−/+» encima del texto. Apagado mientras el segmento no está elegido; en el
    activo toma tono (rojo gasto, verde ingreso). El fondo activo es el mismo
    neutro para los dos: solo el signo distingue el tipo.
 
@@ -988,7 +991,7 @@ input.flatpickr-input.form-control[readonly] {
     justify-content: center;
     gap: .15rem;
     padding-inline: .25rem;
-    font-size: .75rem;
+    /* font-size: .75rem; — iba con el signo encima; sin él, tamaño normal de botón */
     line-height: 1.2;
 }
 .amount-type-sign {

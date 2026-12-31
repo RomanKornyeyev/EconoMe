@@ -1,5 +1,6 @@
 {# Importe y tipo (gasto/ingreso) de un movimiento, en dos columnas que se apilan
-   en móvil. Cada segmento lleva su «−/+» encima del texto (ver general.css).
+   en móvil. Cada segmento lleva solo el texto; el «−/+» que iba encima está
+   comentado más abajo, por si se recupera.
 
    El tipo se elige con un control segmentado; el <select> real va oculto, sigue
    siendo la fuente de verdad del formulario y conserva los atributos que le haya
@@ -17,7 +18,7 @@
 {%- set current = choices|filter(c => c.value == type.vars.value)|first ?: choices|first -%}
 {# Aspecto del segmento seleccionado. Igual para los dos tipos: el fondo no
    distingue gasto de ingreso, solo marca cuál está elegido (el tipo lo dice el
-   «−/+»). Se declara aquí y el controlador lo lee del data-attribute, para no
+   texto). Se declara aquí y el controlador lo lee del data-attribute, para no
    tenerlo en dos sitios. #}
 {%- set activeClass = 'bg-body-secondary text-body-emphasis fw-semibold' -%}
 {# gx-3 y no g-3: la separación vertical ya la pone el mb-3 de cada campo, como en
@@ -33,13 +34,13 @@
         <div class="btn-group w-100 mb-3 amount-type-group" role="group" aria-label="{{ type.vars.label }}">
             {% for choice in choices %}
                 {%- set isActive = choice.value == current.value -%}
-                {# El «−/+» es lo único con tono (rojo/verde, solo en el activo); el
-                   fondo activo sigue siendo neutro. Lo pinta el CSS a partir de
-                   data-value y aria-pressed, que el controlador ya mantiene. #}
                 <button type="button" class="btn btn-outline-secondary amount-type-btn {{ isActive ? activeClass }}"
                         data-amount-type-target="item" data-action="amount-type#choose"
                         data-value="{{ choice.value }}" aria-pressed="{{ isActive ? 'true' : 'false' }}">
+                    {# Signo «−/+» encima del texto, retirado en la v1.9.4. Para recuperarlo basta
+                       con descomentarlo: su CSS (.amount-type-sign) sigue en general.css.
                     <i class="fa-solid {{ choice.value == 'income' ? 'fa-plus' : 'fa-minus' }} amount-type-sign" aria-hidden="true"></i>
+                    #}
                     <span>{{ choice.label }}</span>
                 </button>
             {% endfor %}

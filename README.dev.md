@@ -6,7 +6,7 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
-## v1.9.4 — Inicio de sesión más cómodo
+## v1.9.4 — Pequeñas mejoras de uso
 
 «Recuérdame» sale marcado por defecto en el login.
 

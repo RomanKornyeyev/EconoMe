@@ -2,11 +2,15 @@
     {
         "version": "v1.9.4",
         "date": "2026-12-31",
-        "title": "Inicio de sesión más cómodo",
+        "title": "Pequeñas mejoras de uso",
         "changes": [
             {
                 "type": "improvement",
                 "text": "Al iniciar sesión, «Recuérdame» viene ya marcado para que no tengas que entrar cada vez. Si usas un dispositivo compartido, desmárcalo."
+            },
+            {
+                "type": "improvement",
+                "text": "Formularios más limpios: al elegir entre «Gasto» e «Ingreso» se quitan los signos − y +, y quedan solo las palabras."
             }
         ]
     },
