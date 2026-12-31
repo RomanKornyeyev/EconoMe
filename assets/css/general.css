@@ -706,7 +706,66 @@ html{
    debajo de lo que él mismo hizo crecer: al desplegar el desglose de
    categorías la tarjeta crece, el gráfico de barras la acompaña, y al plegar
    se quedaba clavado en su altura máxima. */
-.dash-chart > canvas { position: absolute; top: 0; left: 0; }
+.dash-chart > canvas,
+.dash-chart__plot > canvas { position: absolute; top: 0; left: 0; }
+
+/* Flujo de caja: el lienzo y, debajo, los botones de las series. Van los dos
+   dentro de la misma caja, así que los botones no hacen crecer la tarjeta. */
+.dash-chart--bar  { display: flex; flex-direction: column; }
+.dash-chart__plot { position: relative; flex: 1 1 0; min-height: 0; }
+
+/* Color de cada serie. Única fuente: de aquí lo toman los botones, el recuadro
+   y chart_bar_controller. El azul contrasta en tema claro y en oscuro. */
+.dash-series--income  { --dash-series: rgba(75, 192, 130, .8); }
+.dash-series--expense { --dash-series: rgba(240, 149, 149, .8); }
+.dash-series--net     { --dash-series: #3d8bfd; }
+
+/* Botones de las series: casilla rellena con su check si se ve, vacía si no. */
+.dash-chart__legend { display: flex; justify-content: center; gap: .5rem; padding-top: .5rem; }
+.dash-chart__toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    padding: .1875rem .625rem .1875rem .5rem;
+    font-size: .75rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+    color: var(--bs-secondary-color);
+    background-color: transparent;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    transition: background-color .12s, color .12s;
+}
+/* Zona de toque más alta que el botón, sin ocupar más sitio. */
+.dash-chart__toggle::after { content: ""; position: absolute; inset: -.5rem 0; }
+.dash-chart__toggle[aria-pressed="true"] {
+    color: var(--bs-body-color);
+    background-color: rgba(var(--bs-emphasis-color-rgb), .06);
+}
+/* Solo con ratón: en táctil el :hover se queda pegado tras el toque, y un botón
+   recién desmarcado parecería activo. */
+@media (hover: hover) {
+    .dash-chart__toggle:hover {
+        color: var(--bs-body-color);
+        background-color: rgba(var(--bs-emphasis-color-rgb), .12);
+    }
+}
+.dash-chart__toggle:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+.dash-chart__check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    font-size: 9px;
+    color: #212529;
+    border: 1.5px solid var(--bs-secondary-color);
+    border-radius: 4px;
+}
+.dash-chart__check > i { visibility: hidden; }
+.dash-chart__toggle[aria-pressed="true"] .dash-chart__check { background-color: var(--dash-series); border-color: transparent; background-origin: border-box; }
+.dash-chart__toggle[aria-pressed="true"] .dash-chart__check > i { visibility: visible; }
 
 /* Recuadro del mes señalado en el flujo de caja. La posición la escribe
    chart_bar_controller en transform. No recibe el puntero: si lo hiciera, al
@@ -733,11 +792,7 @@ html{
     white-space: nowrap;
 }
 
-/* Los colores de las series, los mismos que en chart_bar_controller. */
-.dash-chart__dot          { flex: none; width: 9px; height: 9px; border-radius: 50%; }
-.dash-chart__dot--income  { background-color: rgba(75, 192, 130, .8); }
-.dash-chart__dot--expense { background-color: rgba(240, 149, 149, .8); }
-.dash-chart__dot--net     { background-color: #3d8bfd; }
+.dash-chart__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background-color: var(--dash-series); }
 
 /* El donut no lleva proporción sino altura fija: como su leyenda ya no se
    pinta dentro del lienzo, el anillo ocupa toda la caja, y con una proporción

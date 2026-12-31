@@ -11,6 +11,10 @@
             {
                 "type": "improvement",
                 "text": "Formularios más limpios: al elegir entre «Gasto» e «Ingreso» se quitan los signos − y +, y quedan solo las palabras."
+            },
+            {
+                "type": "improvement",
+                "text": "En «Flujo de caja», ahora eliges qué ver con los botones «Ingresos», «Gastos» y «Neto», que llevan un check cuando están activos. La línea del neto viene desactivada para que el gráfico se lea mejor. El recuadro de cada mes sigue mostrando los tres datos."
             }
         ]
     },

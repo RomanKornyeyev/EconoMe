@@ -17,6 +17,17 @@ Formato changelog: lo más reciente arriba.
 - `failure_forward: true` evitaría el listener, pero al recargar tras un fallo el
   navegador pregunta si reenviar el formulario.
 
+En el flujo de caja, la leyenda de Chart.js se sustituye por botones HTML con
+casilla, uno por serie, dentro de la caja del gráfico (la tarjeta no crece).
+
+- Lo que se ve de entrada lo dice el `aria-pressed` de cada botón en
+  `_chart_bar.html.twig`; el neto nace oculto. La elección no se guarda: al
+  recargar vuelve a lo de la plantilla.
+- El recuadro del mes da siempre las tres cifras: las lee de `summaries`, no de
+  las series visibles.
+- El color de cada serie está ya en un solo sitio, `.dash-series--*` en
+  `general.css`; el controlador lo lee de ahí.
+
 ## v1.9.3 — Flujo de caja
 
 El gráfico de barras del dashboard (`_chart_bar.html.twig` +

@@ -85,22 +85,44 @@
     </div>
     <div class="card-body">
         <div class="dash-chart dash-chart--bar">
-            <canvas data-chart-bar-target="canvas"></canvas>
-            {# Recuadro del mes: lo rellena y lo coloca el controlador. #}
-            <div class="dash-chart__tip bg-body border rounded shadow-sm" data-chart-bar-target="tip">
-                <div class="fw-semibold mb-1" data-chart-bar-target="tipMonth"></div>
-                <div class="dash-chart__tip-row">
-                    <span class="dash-chart__dot dash-chart__dot--income"></span>Ingresos
-                    <span class="dash-chart__tip-amount" data-chart-bar-target="tipIncome"></span>
+            <div class="dash-chart__plot">
+                <canvas data-chart-bar-target="canvas"></canvas>
+                {# Recuadro del mes: lo rellena y lo coloca el controlador. #}
+                <div class="dash-chart__tip bg-body border rounded shadow-sm" data-chart-bar-target="tip">
+                    <div class="fw-semibold mb-1" data-chart-bar-target="tipMonth"></div>
+                    <div class="dash-chart__tip-row">
+                        <span class="dash-chart__dot dash-series--income"></span>Ingresos
+                        <span class="dash-chart__tip-amount" data-chart-bar-target="tipIncome"></span>
+                    </div>
+                    <div class="dash-chart__tip-row">
+                        <span class="dash-chart__dot dash-series--expense"></span>Gastos
+                        <span class="dash-chart__tip-amount" data-chart-bar-target="tipExpense"></span>
+                    </div>
+                    <div class="dash-chart__tip-row border-top mt-1 pt-1">
+                        <span class="dash-chart__dot dash-series--net"></span>Neto
+                        <span class="dash-chart__tip-amount" data-chart-bar-target="tipNet"></span>
+                    </div>
                 </div>
-                <div class="dash-chart__tip-row">
-                    <span class="dash-chart__dot dash-chart__dot--expense"></span>Gastos
-                    <span class="dash-chart__tip-amount" data-chart-bar-target="tipExpense"></span>
-                </div>
-                <div class="dash-chart__tip-row border-top mt-1 pt-1">
-                    <span class="dash-chart__dot dash-chart__dot--net"></span>Neto
-                    <span class="dash-chart__tip-amount" data-chart-bar-target="tipNet"></span>
-                </div>
+            </div>
+
+            {# Leyenda y selector a la vez: cada serie se enseña u oculta con su
+               botón. aria-pressed es también el estado de partida, que el
+               controlador lee al construir el gráfico. El neto nace oculto para
+               que las barras ocupen todo el alto. #}
+            <div class="dash-chart__legend" role="group" aria-label="Datos visibles en el gráfico">
+                {% for serie in [
+                    {key: 'income',  label: 'Ingresos', visible: true},
+                    {key: 'expense', label: 'Gastos',   visible: true},
+                    {key: 'net',     label: 'Neto',     visible: false},
+                ] %}
+                    <button type="button" class="dash-chart__toggle dash-series--{{ serie.key }}"
+                            aria-pressed="{{ serie.visible ? 'true' : 'false' }}"
+                            data-chart-bar-target="seriesButton" data-series="{{ serie.key }}"
+                            data-action="chart-bar#toggleSeries">
+                        <span class="dash-chart__check" aria-hidden="true"><i class="fa-solid fa-check"></i></span>
+                        {{- serie.label -}}
+                    </button>
+                {% endfor %}
             </div>
         </div>
     </div>

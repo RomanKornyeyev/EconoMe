@@ -1,10 +1,7 @@
 import { Controller } from '@hotwired/stimulus';
 
-// Los mismos de .dash-chart__dot (general.css): el recuadro repite la clave de
-// color de la leyenda. El azul contrasta en tema claro y en oscuro.
-const INCOME_COLOR = 'rgba(75, 192, 130, 0.8)';
-const EXPENSE_COLOR = 'rgba(240, 149, 149, 0.8)';
-const NET_COLOR = '#3d8bfd';
+// Series del gráfico, en el orden de sus datasets.
+const SERIES = ['income', 'expense', 'net'];
 
 // Gris neutro translúcido: se ve en los dos temas sin tener que repintar al
 // cambiar de uno a otro.
@@ -20,9 +17,12 @@ const neutral = (alpha) => `rgba(128, 128, 128, ${alpha})`;
  *  - Recortarla a los 6 meses del período o dejarla entera. Por defecto, 6
  *    meses en móvil y año en escritorio; a partir de ahí manda lo que elija el
  *    usuario.
+ *  - Enseñar u ocultar cada serie con su botón, que hace también de leyenda. Lo
+ *    que sale de entrada lo dice el aria-pressed de la plantilla; no se guarda.
  *  - Al situarse en un mes (en cualquier punto de su columna, no solo sobre una
- *    barra), resaltarlo y enseñar sus tres cifras en un recuadro HTML. Los meses
- *    que aún no han llegado traen el neto a null y no responden.
+ *    barra), resaltarlo y enseñar sus tres cifras en un recuadro HTML, estén o
+ *    no visibles las series. Los meses que aún no han llegado traen el
+ *    neto a null y no responden.
  *  - Redimensionar cuando se muestra la pestaña que lo contiene: Chart.js mide
  *    0 px dentro de un .tab-pane oculto, así que un gráfico que nace escondido
  *    sale aplastado si no se le avisa. Si no hay pestañas, el evento no llega
@@ -32,7 +32,7 @@ const neutral = (alpha) => `rgba(128, 128, 128, ${alpha})`;
  */
 /* stimulusFetch: 'lazy' */
 export default class extends Controller {
-  static targets = ['canvas', 'rangeButton', 'tip', 'tipMonth', 'tipIncome', 'tipExpense', 'tipNet'];
+  static targets = ['canvas', 'rangeButton', 'seriesButton', 'tip', 'tipMonth', 'tipIncome', 'tipExpense', 'tipNet'];
 
   static values = {
     // { labels, income, expense, net, summaries }, todos de 12 elementos.
@@ -68,19 +68,35 @@ export default class extends Controller {
 
     this.range = range;
 
-    // En táctil el mes sigue activo tras tocar el botón, y con el recorte
-    // nuevo su índice sería el de otro mes.
-    this.chart.setActiveElements([]);
-    this.chart.tooltip.setActiveElements([], { x: 0, y: 0 });
-
+    this.#clearActiveMonth();
     this.series = this.#slicedSeries();
     this.chart.data.labels = this.series.labels;
-    this.chart.data.datasets[0].data = this.series.income;
-    this.chart.data.datasets[1].data = this.series.expense;
-    this.chart.data.datasets[2].data = this.series.net;
+    SERIES.forEach((key, i) => { this.chart.data.datasets[i].data = this.series[key]; });
     this.chart.update();
 
     this.#syncRangeButtons();
+  }
+
+  /** Enseña u oculta la serie del botón pulsado. */
+  toggleSeries(event) {
+    if (!this.chart) return;
+
+    const button = event.currentTarget;
+    const visible = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', visible ? 'true' : 'false');
+
+    this.#clearActiveMonth();
+    this.chart.setDatasetVisibility(SERIES.indexOf(button.dataset.series), visible);
+    this.chart.update();
+  }
+
+  /**
+   * Suelta el mes señalado. En táctil sigue activo tras tocar un botón, y al
+   * cambiar los datos su índice o su columna ya no serían los mismos.
+   */
+  #clearActiveMonth() {
+    this.chart.setActiveElements([]);
+    this.chart.tooltip.setActiveElements([], { x: 0, y: 0 });
   }
 
   /** Serie completa o recortada a la ventana del período, según el rango. */
@@ -147,6 +163,16 @@ export default class extends Controller {
     this.series = this.#slicedSeries();
     const { labels, income, expense, net } = this.series;
 
+    // Del botón de cada serie salen su color (--dash-series, en general.css) y
+    // si se ve de entrada.
+    const [incomeStyle, expenseStyle, netStyle] = SERIES.map((key) => {
+      const button = this.seriesButtonTargets.find((b) => b.dataset.series === key);
+      return {
+        color: getComputedStyle(button).getPropertyValue('--dash-series').trim(),
+        hidden: button.getAttribute('aria-pressed') !== 'true',
+      };
+    });
+
     // Fondo suave en la columna del mes señalado, por detrás de las barras.
     const monthHighlight = {
       id: 'monthHighlight',
@@ -171,7 +197,8 @@ export default class extends Controller {
           {
             label: 'Ingresos',
             data: income,
-            backgroundColor: INCOME_COLOR,
+            hidden: incomeStyle.hidden,
+            backgroundColor: incomeStyle.color,
             borderRadius: 4,
             barPercentage: 0.6,
             order: 1,
@@ -179,7 +206,8 @@ export default class extends Controller {
           {
             label: 'Gastos',
             data: expense,
-            backgroundColor: EXPENSE_COLOR,
+            hidden: expenseStyle.hidden,
+            backgroundColor: expenseStyle.color,
             borderRadius: 4,
             barPercentage: 0.6,
             order: 1,
@@ -188,8 +216,9 @@ export default class extends Controller {
             type: 'line',
             label: 'Neto',
             data: net,
-            borderColor: NET_COLOR,
-            backgroundColor: NET_COLOR,
+            hidden: netStyle.hidden,
+            borderColor: netStyle.color,
+            backgroundColor: netStyle.color,
             borderWidth: 2,
             pointRadius: 3,
             pointHoverRadius: 5,
@@ -215,19 +244,7 @@ export default class extends Controller {
         // Responde la columna entera del mes, no solo las barras.
         interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              boxWidth: 10,
-              padding: 16,
-              font: { size: 12 },
-              // Sin esto manda `order` y el neto saldría el primero.
-              sort: (a, b) => a.datasetIndex - b.datasetIndex,
-              // Sin borde: el trazo de la línea agrandaría el cuadro del neto.
-              generateLabels: (chart) => Chart.defaults.plugins.legend.labels
-                .generateLabels(chart).map((item) => ({ ...item, lineWidth: 0 })),
-            },
-          },
+          legend: { display: false }, // la hacen los botones de debajo
           // El recuadro es HTML: sigue el tema y alinea los importes.
           tooltip: { enabled: false, external: ({ chart }) => this.#renderTip(chart) },
         },
