@@ -6,11 +6,11 @@
         "changes": [
             {
                 "type": "improvement",
-                "text": "Al iniciar sesión, «Recuérdame» viene ya marcado para que no tengas que entrar cada vez. Si usas un dispositivo compartido, desmárcalo."
+                "text": "Al iniciar sesión, «Recuérdame» viene ya marcado para que no tengas que entrar cada vez."
             },
             {
                 "type": "improvement",
-                "text": "Formularios más limpios: al elegir entre «Gasto» e «Ingreso» se quitan los signos − y +, y quedan solo las palabras."
+                "text": "Formularios más limpios: al elegir entre «Gasto» e «Ingreso» se quitan los signos − y +."
             },
             {
                 "type": "improvement",
@@ -18,7 +18,7 @@
             },
             {
                 "type": "improvement",
-                "text": "«Amigos» pasa a ser una pestaña de «Mi cuenta», junto a «Perfil» y «Apariencia». Un punto verde en la pestaña te avisa si tienes solicitudes pendientes."
+                "text": "«Amigos» pasa a ser una pestaña de «Mi cuenta», junto a «Perfil» y «Apariencia»."
             }
         ]
     },

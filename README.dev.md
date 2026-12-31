@@ -1,6 +1,6 @@
 # README dev
 
-Notas técnicas de EconoMe para quien toca el código. Para instalar o desplegar, ver [README.md](README.md).
+Notas técnicas de EconoMe para quien toca el código. Para instalar, ver [README.md](README.md); para desplegar, [DEPLOY.md](DEPLOY.md).
 
 Formato changelog: lo más reciente arriba.
 
@@ -523,7 +523,7 @@ vuelve con cada despliegue que toque esos ficheros.
 Arreglo en dos partes:
 
 - **Servidor**: `Cache-Control: public, max-age=31536000, immutable` para
-  `/assets/` (ver README.md, despliegue, paso 4). Es seguro porque AssetMapper
+  `/assets/` (ver DEPLOY.md, «Caché del navegador»). Es seguro porque AssetMapper
   pone el hash del contenido en cada nombre.
 - **Código**: `general.css`, `form.css` y los cuatro `js/` propios pasan de
   `public/` a `assets/css/` y `assets/js/`, para que también lleven hash y
@@ -544,7 +544,7 @@ borra `phpsessionclean.timer` cada 30 min, leyendo `gc_maxlifetime` del
 `php.ini` (y su `conf.d`), no del `ini_set` que hace Symfony al arrancar la
 sesión. Con el valor por defecto (1440 s), la sesión sin «Recuérdame» moría a
 los 24–54 min de inactividad, no a los 60. Se arregla con un
-`conf.d/99-econome.ini` en el servidor (README.md, despliegue, paso 5). En el
+`conf.d/99-econome.ini` en el servidor (DEPLOY.md, «Duración de la sesión»). En el
 código no cambia nada: `framework.session.gc_maxlifetime` se queda para que dev
 y prod digan lo mismo.
 
