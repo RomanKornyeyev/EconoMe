@@ -1,5 +1,16 @@
 [
     {
+        "version": "v1.9.4",
+        "date": "2026-12-31",
+        "title": "Inicio de sesión más cómodo",
+        "changes": [
+            {
+                "type": "improvement",
+                "text": "Al iniciar sesión, «Recuérdame» viene ya marcado para que no tengas que entrar cada vez. Si usas un dispositivo compartido, desmárcalo."
+            }
+        ]
+    },
+    {
         "version": "v1.9.3",
         "date": "2026-12-31",
         "title": "Flujo de caja",

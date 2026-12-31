@@ -33,6 +33,8 @@ security:
                 lifetime: 1814400 # 21 días
                 path: / # Aplica a toda la web
                 always_remember_me: false # Solo si el user lo marca
+                secure: auto # Solo por HTTPS cuando la web va por HTTPS
+                samesite: lax # No se envía en los POST desde otras webs
             login_throttling:
                 max_attempts: 7
                 interval: '3 minutes' 

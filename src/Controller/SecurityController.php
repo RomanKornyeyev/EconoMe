@@ -7,6 +7,7 @@ use App\Entity\UserToken;
 use App\Form\RegisterType;
 use App\Form\ResetPasswordType;
 use App\Service\UserService;
+use App\Security\RememberMeChoiceListener;
 use App\Security\RememberMeRenewer;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -31,7 +32,7 @@ class SecurityController extends AbstractController
     }
 
     #[Route('/login', name: 'app_login')]
-    public function login(AuthenticationUtils $authenticationUtils): Response
+    public function login(Request $request, AuthenticationUtils $authenticationUtils): Response
     {
         // Si el user ya está autenticado, redirigir a la página de inicio
         if ($this->getUser()) {
@@ -44,6 +45,8 @@ class SecurityController extends AbstractController
 
         return $this->render('security/login.html.twig', [
             'last_username' => $lastUsername,
+            // Marcado por defecto; tras un intento fallido, lo que eligiera el usuario
+            'remember_me' => $request->getSession()->get(RememberMeChoiceListener::SESSION_KEY, true),
             'error' => $error,
         ]);
     }

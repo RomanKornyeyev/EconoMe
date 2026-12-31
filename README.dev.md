@@ -6,6 +6,17 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
+## v1.9.4 — Inicio de sesión más cómodo
+
+«Recuérdame» sale marcado por defecto en el login.
+
+- Si el login falla se respeta lo que eligió el usuario. `form_login` redirige y
+  el POST se pierde, así que `RememberMeChoiceListener` guarda la elección en
+  sesión y `SecurityController::login()` la lee. Sin esto, quien lo desmarca en
+  un equipo compartido y falla la contraseña se lo encontraría marcado otra vez.
+- `failure_forward: true` evitaría el listener, pero al recargar tras un fallo el
+  navegador pregunta si reenviar el formulario.
+
 ## v1.9.3 — Flujo de caja
 
 El gráfico de barras del dashboard (`_chart_bar.html.twig` +
