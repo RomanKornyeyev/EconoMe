@@ -189,15 +189,18 @@ delegado en `document` queda solo para «Editar», y se fueron `#fillFrom()`,
 
 ### Apariencia: preferencias de la cabecera y tema
 
-Mi cuenta tiene dos pestañas, y cada una es su propia página: Perfil en
-`/perfil/` (`app_profile_index`) y Apariencia en `/perfil/apariencia`
-(`app_profile_appearance`). Se llama «Apariencia» porque hoy solo hay ajustes
+Mi cuenta tiene tres pestañas, y cada una es su propia página: Perfil en
+`/perfil` (`app_profile_index`), Amigos en `/perfil/amigos`
+(`app_friends_index`, en `FriendshipController`) y Apariencia en
+`/perfil/apariencia` (`app_profile_appearance`). La antigua `/amigos` redirige
+con un 301 (`config/routes.yaml`), y `/perfil/` a `/perfil`
+(`CatchAllController`). La última se llama «Apariencia» porque hoy solo hay ajustes
 visuales: `/perfil/preferencias` queda libre para una futura pestaña de
 preferencias no visuales (notificaciones, idioma…). Lo que sí sigue llamándose
 `banner_preferences` (columna, entidad, `banner_preferences_controller.js`) son
 las preferencias de la cabecera como dato. La cabecera con ola y las pestañas (enlaces, como
 en Movimientos / Recurrentes) van en `profile/_header.html.twig`, compartido por
-las dos. Guardar la cabecera es un POST a `app_profile_banner` que vuelve a
+las tres. Guardar la cabecera es un POST a `app_profile_banner` que vuelve a
 Apariencia.
 
 - **Datos:** columna JSON `user_settings.banner_preferences`, solo con lo que el

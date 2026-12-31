@@ -47,7 +47,7 @@ class ProfileController extends AbstractController
         $this->emailChangeService = $emailChangeService;
     }
 
-    #[Route('/', name: 'app_profile_index')]
+    #[Route('', name: 'app_profile_index')]
     public function index(): Response
     {
         $user = $this->getUser();

@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[Route('/amigos')]
+#[Route('/perfil/amigos')]
 #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 class FriendshipController extends AbstractController
 {
@@ -28,6 +28,11 @@ class FriendshipController extends AbstractController
 
     // ─── Páginas ──────────────────────────────────────────────────────────────
 
+    /**
+     * Mi cuenta > Amigos. Pestaña hermana de Perfil y Apariencia
+     * (profile/_header.html.twig). La antigua /amigos redirige aquí
+     * (config/routes.yaml).
+     */
     #[Route('', name: 'app_friends_index')]
     public function index(): Response
     {

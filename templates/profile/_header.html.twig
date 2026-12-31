@@ -1,17 +1,17 @@
 {#
-    Cabecera de Mi cuenta con las pestañas Perfil / Apariencia, compartida
-    por las dos vistas (cada pestaña es su propia página, como en
+    Cabecera de Mi cuenta con las pestañas Perfil / Amigos / Apariencia,
+    compartida por las tres vistas (cada pestaña es su propia página, como en
     transaction/_tabs.html.twig).
 
     El saludo sustituye al título visible «Mi cuenta»: el lector de pantalla lo
     sigue oyendo en el propio h1.
 
     Variables:
-    - active: 'profile' | 'appearance'
+    - active: 'profile' | 'friends' | 'appearance'
 #}
 {% embed 'components/_wave_header.html.twig' with {
 	title: 'Mi cuenta',
-	subtitle: 'Gestiona tus datos, seguridad y preferencias',
+	subtitle: 'Gestiona tu perfil, tus amigos y la apariencia',
 	seed: 'mi-cuenta',
 	name: app.user.name,
 } only %}
@@ -25,13 +25,22 @@
 <ul class="nav nav-tabs mb-3">
 	{% for tab in [
 		{key: 'profile', route: 'app_profile_index', label: 'Perfil', icon: 'fa-user'},
+		{key: 'friends', route: 'app_friends_index', label: 'Amigos', icon: 'fa-users'},
 		{key: 'appearance', route: 'app_profile_appearance', label: 'Apariencia', icon: 'fa-paintbrush'},
 	] %}
 		<li class="nav-item">
-			<a class="nav-link{{ active == tab.key ? ' active' : '' }}"
+			<a class="nav-link text-nowrap px-2 px-sm-3{{ active == tab.key ? ' active' : '' }}"
 			   {% if active == tab.key %}aria-current="page"{% endif %}
 			   href="{{ path(tab.route) }}">
-				<i class="fa-solid {{ tab.icon }} me-2" aria-hidden="true"></i>{{ tab.label }}
+				<i class="fa-solid {{ tab.icon }} me-1 me-sm-2" aria-hidden="true"></i>{{ tab.label }}
+				{%- if tab.key == 'friends' %}
+					{# Lo enciende y apaga también friendship_controller.js #}
+					<span data-pending-badge
+						  class="d-inline-block align-middle ms-1 p-1 bg-success rounded-circle{{ pending_friend_requests_count() == 0 ? ' d-none' }}">
+						<span class="visually-hidden">Solicitudes pendientes</span>
+					</span>
+				{%- endif %}
+
 			</a>
 		</li>
 	{% endfor %}

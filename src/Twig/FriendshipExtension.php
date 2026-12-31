@@ -10,6 +10,9 @@ use Twig\TwigFunction;
 
 class FriendshipExtension extends AbstractExtension
 {
+    /** La piden la barra y la pestaña Amigos: una sola consulta por petición. */
+    private ?int $pendingCount = null;
+
     public function __construct(
         private FriendshipRepository $friendshipRepository,
         private Security $security,
@@ -29,6 +32,6 @@ class FriendshipExtension extends AbstractExtension
             return 0;
         }
 
-        return count($this->friendshipRepository->findPendingReceivedBy($user));
+        return $this->pendingCount ??= count($this->friendshipRepository->findPendingReceivedBy($user));
     }
 }

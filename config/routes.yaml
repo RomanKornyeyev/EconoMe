@@ -9,3 +9,11 @@
 
 controllers:
     resource: routing.controllers
+
+# Amigos pasó a ser una pestaña de Mi cuenta (/perfil/amigos) legacy, por si alguien lo tenía en marcadores
+friends_legacy:
+    path: /amigos
+    controller: Symfony\Bundle\FrameworkBundle\Controller\RedirectController
+    defaults:
+        route: app_friends_index
+        permanent: true

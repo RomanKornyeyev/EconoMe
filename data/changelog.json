@@ -15,6 +15,10 @@
             {
                 "type": "improvement",
                 "text": "En «Flujo de caja», ahora eliges qué ver con los botones «Ingresos», «Gastos» y «Neto», que llevan un check cuando están activos. La línea del neto viene desactivada para que el gráfico se lea mejor. El recuadro de cada mes sigue mostrando los tres datos."
+            },
+            {
+                "type": "improvement",
+                "text": "«Amigos» pasa a ser una pestaña de «Mi cuenta», junto a «Perfil» y «Apariencia». Un punto verde en la pestaña te avisa si tienes solicitudes pendientes."
             }
         ]
     },

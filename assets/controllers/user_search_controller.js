@@ -5,7 +5,7 @@ import { Controller } from '@hotwired/stimulus';
  *
  * Uso:
  *   <div data-controller="user-search"
- *        data-user-search-url-value="/amigos/buscar">
+ *        data-user-search-url-value="/perfil/amigos/buscar">
  *     <input data-user-search-target="input"
  *            data-action="input->user-search#search">
  *     <div data-user-search-target="results"></div>
