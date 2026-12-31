@@ -708,6 +708,37 @@ html{
    se quedaba clavado en su altura máxima. */
 .dash-chart > canvas { position: absolute; top: 0; left: 0; }
 
+/* Recuadro del mes señalado en el flujo de caja. La posición la escribe
+   chart_bar_controller en transform. No recibe el puntero: si lo hiciera, al
+   pasar por encima el gráfico creería que el ratón se ha ido y parpadearía. */
+.dash-chart__tip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    min-width: 11rem;
+    padding: .5rem .75rem;
+    font-size: .8125rem;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity .12s;
+}
+.dash-chart__tip.is-visible { visibility: visible; opacity: 1; }
+.dash-chart__tip-row        { display: flex; align-items: center; gap: .5rem; }
+.dash-chart__tip-amount {
+    margin-left: auto;
+    padding-left: .75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Los colores de las series, los mismos que en chart_bar_controller. */
+.dash-chart__dot          { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.dash-chart__dot--income  { background-color: rgba(75, 192, 130, .8); }
+.dash-chart__dot--expense { background-color: rgba(240, 149, 149, .8); }
+.dash-chart__dot--net     { background-color: #3d8bfd; }
+
 /* El donut no lleva proporción sino altura fija: como su leyenda ya no se
    pinta dentro del lienzo, el anillo ocupa toda la caja, y con una proporción
    crecería con el ancho de la columna hasta comerse la tarjeta. */

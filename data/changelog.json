@@ -1,5 +1,20 @@
 [
     {
+        "version": "v1.9.3",
+        "date": "2026-12-31",
+        "title": "Flujo de caja",
+        "changes": [
+            {
+                "type": "improvement",
+                "text": "El gráfico «Ingresos vs gastos» del dashboard pasa a llamarse «Flujo de caja» y suma una línea azul con el neto: lo que ganas o pierdes cada mes."
+            },
+            {
+                "type": "improvement",
+                "text": "Al situarte en un mes del gráfico (o tocarlo en el móvil), un recuadro te muestra juntos sus ingresos, sus gastos y su neto."
+            }
+        ]
+    },
+    {
         "version": "v1.9.2",
         "date": "2026-12-30",
         "title": "Cambio de licencia",

@@ -1,6 +1,7 @@
 {#
-    Evolución mensual de ingresos y gastos, con recorte a los 6 meses del
-    período o al año entero.
+    Flujo de caja: ingresos y gastos de cada mes en barras y el neto (lo ganado
+    o perdido) en una línea, con recorte a los 6 meses del período o al año
+    entero. Al situarse en un mes, un recuadro da las tres cifras juntas.
 
     Autónomo: monta su propia tarjeta, sus datos y su controlador, así que
     puede incluirse suelto en cualquier vista o, como en el dashboard, dentro
@@ -9,6 +10,8 @@
 
     Espera en contexto:
     - yearlyTotals:   monthlyTotals() del repositorio, del año mostrado
+    - year:           el año mostrado
+    - currency:       código ISO de la moneda de la cuenta
     - chartMonthFrom / chartMonthTo: ventana corta (meses 1-based)
 
     Variables opcionales:
@@ -17,6 +20,7 @@
 #}
 {% set titleClass = titleClass|default('') %}
 {% set monthShort = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'] %}
+{% set monthLong  = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'] %}
 
 {# yearlyTotals solo trae los meses con movimientos: se rellenan los 12 para
    que el eje X no dependa de dónde haya datos. Las claves se prefijan porque
@@ -26,24 +30,48 @@
 {% for row in yearlyTotals %}
     {% set totalsByMonth = totalsByMonth|merge({('m' ~ (row.month + 0)): row}) %}
 {% endfor %}
+
+{# Último mes con neto. Los que aún no han llegado van a null y no a 0: si no, la
+   línea seguiría plana hasta diciembre como si se supiera que no habrá nada.
+   Un movimiento con fecha futura sí la alarga hasta su mes. #}
+{% set lastDataMonth = yearlyTotals|reduce((last, row) => max(last, row.month + 0), 0) %}
+{% set currentYear   = 'now'|date('Y') + 0 %}
+{% set lastNetMonth  = year < currentYear ? 12 : (year == currentYear ? max(lastDataMonth, 'now'|date('n') + 0) : lastDataMonth) %}
+
 {% set incomeSeries  = [] %}
 {% set expenseSeries = [] %}
+{% set netSeries     = [] %}
+{# Textos del recuadro, ya formateados: así el importe sale igual que en el
+   resto de la app y el controlador no tiene que saber de monedas. #}
+{% set summaries     = [] %}
 {% for m in 1..12 %}
-    {% set row = totalsByMonth['m' ~ m]|default(null) %}
-    {% set incomeSeries  = incomeSeries|merge([(row ? (row.totalIncome  ?? 0) : 0) + 0]) %}
-    {% set expenseSeries = expenseSeries|merge([(row ? (row.totalExpense ?? 0) : 0) + 0]) %}
+    {% set row     = totalsByMonth['m' ~ m]|default(null) %}
+    {% set income  = (row ? (row.totalIncome  ?? 0) : 0) + 0 %}
+    {% set expense = (row ? (row.totalExpense ?? 0) : 0) + 0 %}
+    {% set net     = (income - expense)|round(2) %}
+    {% set incomeSeries  = incomeSeries|merge([income]) %}
+    {% set expenseSeries = expenseSeries|merge([expense]) %}
+    {% set netSeries     = netSeries|merge([m <= lastNetMonth ? net : null]) %}
+    {% set summaries     = summaries|merge([{
+        month:   monthLong[m - 1] ~ ' ' ~ year,
+        income:  income|money(currency),
+        expense: expense|money(currency),
+        net:     (net > 0 ? '+' : (net < 0 ? '−' : '')) ~ (net|abs)|money(currency),
+    }]) %}
 {% endfor %}
 
 <div class="card border shadow-sm bg-body-tertiary h-100"
      data-controller="chart-bar"
      data-chart-bar-monthly-value="{{ {
-         labels:  monthShort,
-         income:  incomeSeries,
-         expense: expenseSeries,
+         labels:    monthShort,
+         income:    incomeSeries,
+         expense:   expenseSeries,
+         net:       netSeries,
+         summaries: summaries,
      }|json_encode }}"
      data-chart-bar-window-value="{{ [chartMonthFrom, chartMonthTo]|json_encode }}">
     <div class="card-header border-bottom d-flex justify-content-between align-items-center gap-2" style="min-height: 3rem;">
-        <h6 class="mb-0 {{ titleClass }}">Ingresos vs gastos</h6>
+        <h6 class="mb-0 {{ titleClass }}">Flujo de caja</h6>
         {# Recorte del eje X. Arranca en 6 meses en móvil y en el año entero en
            escritorio; lo decide el controlador según el ancho. #}
         <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Rango del gráfico">
@@ -58,6 +86,22 @@
     <div class="card-body">
         <div class="dash-chart dash-chart--bar">
             <canvas data-chart-bar-target="canvas"></canvas>
+            {# Recuadro del mes: lo rellena y lo coloca el controlador. #}
+            <div class="dash-chart__tip bg-body border rounded shadow-sm" data-chart-bar-target="tip">
+                <div class="fw-semibold mb-1" data-chart-bar-target="tipMonth"></div>
+                <div class="dash-chart__tip-row">
+                    <span class="dash-chart__dot dash-chart__dot--income"></span>Ingresos
+                    <span class="dash-chart__tip-amount" data-chart-bar-target="tipIncome"></span>
+                </div>
+                <div class="dash-chart__tip-row">
+                    <span class="dash-chart__dot dash-chart__dot--expense"></span>Gastos
+                    <span class="dash-chart__tip-amount" data-chart-bar-target="tipExpense"></span>
+                </div>
+                <div class="dash-chart__tip-row border-top mt-1 pt-1">
+                    <span class="dash-chart__dot dash-chart__dot--net"></span>Neto
+                    <span class="dash-chart__tip-amount" data-chart-bar-target="tipNet"></span>
+                </div>
+            </div>
         </div>
     </div>
 </div>

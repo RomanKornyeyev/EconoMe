@@ -6,6 +6,20 @@ Formato changelog: lo más reciente arriba.
 
 ---
 
+## v1.9.3 — Flujo de caja
+
+El gráfico de barras del dashboard (`_chart_bar.html.twig` +
+`chart_bar_controller.js`) suma la línea del neto y un recuadro por mes.
+
+- El neto de los meses que aún no han llegado va a `null`, no a 0: la línea se
+  corta en el mes actual (o en el último con movimientos, si los hay con fecha
+  futura) y esos meses no abren recuadro.
+- El recuadro es HTML (`tooltip.external` de Chart.js), no el del lienzo: sigue
+  el tema y alinea los importes, que llegan ya formateados con `|money`. Por eso
+  el partial pide ahora `year` y `currency`.
+- Los colores de las series están en dos sitios que tienen que ir a juego: las
+  constantes del controlador y `.dash-chart__dot--*` en `general.css`.
+
 ## v1.9.2 — Cambio de licencia
 
 Hasta la v1.9.1 incluida rige la AGPL-3.0; desde esta versión, PolyForm
