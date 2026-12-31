@@ -11,7 +11,7 @@ Formato changelog: lo más reciente arriba.
 Hasta la v1.9.1 incluida rige la AGPL-3.0; desde esta versión, PolyForm
 Noncommercial 1.0.0. Quien tenga una versión anterior conserva la AGPL para ella.
 
-- `LICENSE` es el texto oficial sin cambios, precedido por la línea
+- `LICENSE.md` es el texto oficial sin cambios, precedido por la línea
   `Required Notice:`. El prefijo no se toca: la licencia obliga a conservar las
   líneas que empiezan así.
 - Los PRs se aceptan sin firmar nada: las condiciones están en
